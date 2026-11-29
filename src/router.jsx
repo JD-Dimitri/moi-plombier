@@ -22,7 +22,22 @@ function readLocation() {
   return { path: normalize(p.startsWith('/') ? p : '/'), hash: anchor ? `#${anchor}` : '' }
 }
 
-export const hrefFor = (to) => (HASH && to.startsWith('/') ? `#${to}` : to)
+/**
+ * Met à jour l'adresse sans jamais bloquer la navigation : certains contextes
+ * (aperçu ouvert dans un cadre isolé, about:srcdoc…) interdisent pushState.
+ * Dans ce cas on tente l'ancre, sinon on navigue seulement en mémoire.
+ */
+function updateUrl(url) {
+  try {
+    window.history.pushState({}, '', url)
+  } catch {
+    if (HASH) {
+      try { window.location.hash = url.slice(1) } catch { /* navigation en mémoire */ }
+    }
+  }
+}
+
+export const hrefFor =(to) => (HASH && to.startsWith('/') ? `#${to}` : to)
 
 function scrollToHash(hash) {
   if (!hash) return false
@@ -41,7 +56,7 @@ export function Router({ children, initialPath }) {
     const next = normalize(url.pathname)
     const samePage = next === readLocation().path
     const target = url.pathname + url.search + url.hash
-    window.history.pushState({}, '', HASH ? `#${target}` : target)
+    updateUrl(HASH ? `#${target}` : target)
     setPath(next)
     if (url.hash) {
       setTimeout(() => scrollToHash(url.hash) || window.scrollTo(0, 0), samePage ? 0 : 60)
