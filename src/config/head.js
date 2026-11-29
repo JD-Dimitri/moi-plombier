@@ -3,7 +3,7 @@
  * à partir de site.js et content.js. Utilisé par vite.config.js (Node), pas par le navigateur.
  */
 import { site, isPlaceholder, fullAddress } from './site.js'
-import { services, communes } from '../data/content.js'
+import { services, communes, siteKeywords } from '../data/content.js'
 
 const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -82,6 +82,7 @@ export function buildHead() {
     `<meta name="description" content="${esc(homeDescription)}" />`,
     `<link rel="canonical" href="${site.url}/" />`,
     `<meta name="robots" content="index, follow" />`,
+    `<meta name="keywords" content="${esc(siteKeywords.join(', '))}" />`,
     `<meta name="theme-color" content="#1B1D21" />`,
     `<meta name="author" content="${esc(site.brand)}" />`,
     '',

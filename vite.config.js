@@ -11,7 +11,11 @@ function sitePlugin() {
   return {
     name: 'moi-plombier-site',
     transformIndexHtml(html) {
-      return html.replace('<!--SITE_HEAD-->', buildHead()).replace('<!--SITE_NOSCRIPT-->', buildNoscript())
+      // Les repères START/END permettent au serveur de réécrire ces blocs quand le
+      // SUPER_ADMIN modifie les contenus (server/admin.js), sans rebuild.
+      return html
+        .replace('<!--SITE_HEAD-->', `<!--SITE_HEAD:START-->\n${buildHead()}\n    <!--SITE_HEAD:END-->`)
+        .replace('<!--SITE_NOSCRIPT-->', `<!--SITE_DATA:START-->\n${buildNoscript()}\n    <!--SITE_DATA:END-->`)
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {

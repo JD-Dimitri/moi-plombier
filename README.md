@@ -43,7 +43,7 @@ npm run dev         # site sur :5173 (proxy /api -> :3001)
 ## 4. Déploiement o2switch
 
 1. Lancer `npm run build`, puis envoyer **le contenu** de `dist/` dans `public_html/`. Le `.htaccess` est inclus.
-2. Envoyer `server/` **hors de `public_html`**, par exemple dans `~/moi-plombier-api/`, avec `index.js`, `package.json` et `.env.example`.
+2. Envoyer `server/` **hors de `public_html`**, par exemple dans `~/moi-plombier-api/`, avec `index.js`, `auth.js`, `admin.js`, `package.json`, `.env.example` **et le dossier `shared/`**. Ce dossier est généré par `npm run build` : il contient les modules communs au site et au serveur.
 3. Dans cPanel, ouvrir **Setup Node.js App** et créer l'application :
    - Application root : `moi-plombier-api`
    - Application URL : `www.moi-plombier.fr/api`
@@ -55,20 +55,36 @@ npm run dev         # site sur :5173 (proxy /api -> :3001)
 Le serveur accepte `/api/contact` comme `/contact`, selon la façon dont cPanel monte l'application.
 Pour vérifier : `https://www.moi-plombier.fr/api/health` doit renvoyer `{"ok":true,"mail":true}`.
 
-## 5. Espace artisan (privé)
+## 5. Espace connecté (privé)
 
 Adresse : `/espace`, avec un lien « Espace artisan » dans le pied de page. Ces pages ne sont pas indexées (`noindex` + `robots.txt`).
 
-- **Premier accès** : le compte `ADMIN_EMAIL` (dans `.env`) est créé au démarrage du serveur, **sans mot de passe**. Pour le définir, cliquer sur « Mot de passe oublié ? ». Un code `XXXX-XXXX-XXXX-XXXX` arrive par email ; on saisit ensuite le code, le mot de passe et sa confirmation.
-- **Tableau de bord** : affiche les demandes reçues par le formulaire, avec les actions appeler, répondre par email, marquer traitée et supprimer. On y modifie aussi son mot de passe : actuel, nouveau et confirmation.
+| Rôle | Compte (`server/.env`) | Peut… |
+|---|---|---|
+| **ARTISAN** | `ADMIN_EMAIL` (Christophe) | lire les demandes, **répondre aux clients par email**, les marquer traitées ou les supprimer, changer son mot de passe |
+| **SUPER_ADMIN** | `SUPER_ADMIN_EMAIL` (j3ds) | tout ce que fait l'artisan, plus modifier les **contenus du site** (téléphone, adresse, SIRET, assurance, délai, paiements, communes, FAQ, liens Google, ID Google Ads) et gérer les **comptes** (créer un ARTISAN, désactiver, déconnecter, supprimer) |
+
+- **Premier accès** : les deux comptes sont créés au démarrage **sans mot de passe**. Pour le définir, cliquer sur « Mot de passe oublié ? ». Un code `XXXX-XXXX-XXXX-XXXX` arrive par email ; on saisit ensuite le code, le mot de passe et sa confirmation.
+- **Réponses aux clients** :
+  - envoyées depuis `MAIL_FROM` avec `Reply-To` = `MAIL_TO`, donc la réponse du client arrive dans la boîte de l'artisan ;
+  - l'email reprend « Bonjour {nom}, », la signature et le rappel de la demande ;
+  - la demande passe en « traitée » et la réponse s'ajoute à l'historique ;
+  - un client qui n'a pas laissé d'email se contacte par téléphone ou WhatsApp.
+- **Contenus** :
+  - enregistrés en base et appliqués tout de suite ;
+  - `INDEX_HTML_PATH` permet au serveur de **réécrire les balises SEO et Schema.org d'`index.html`** sans rebuild ;
+  - seuls les champs listés dans `src/config/overrides.js` sont modifiables : la structure, les pages et la marque restent dans le code (GitHub) ;
+  - un champ vidé reprend la valeur du code.
 - **Sécurité** :
   - mots de passe hachés avec scrypt ;
-  - session dans un cookie `HttpOnly` / `Secure` / `SameSite=Strict`, valable 12 h ;
+  - session dans un cookie `HttpOnly` / `Secure` / `SameSite=Strict`, valable 12 h, avec contrôle d'origine ;
   - compte bloqué 15 min après 5 échecs de connexion ;
   - code valable 15 min, à usage unique, 5 essais au maximum, 3 envois au maximum par heure ;
-  - après une réinitialisation, toutes les sessions sont fermées.
-- **En local**, mettre `SITE_ORIGIN=http://localhost:5173` et `COOKIE_SECURE=false` dans `server/.env`.
-- **Tests** : `node server/auth.test.mjs` (Node 22+) lance 26 tests sur la connexion, les codes et les blocages.
+  - un compte désactivé est déconnecté partout.
+- **En local**, mettre `SITE_ORIGIN=http://localhost:5173`, `COOKIE_SECURE=false` et laisser `INDEX_HTML_PATH` vide dans `server/.env`.
+- **Tests** : `npm test` (Node 22+) lance 26 tests sur l'authentification et 36 sur les demandes, les réponses, les contenus et les comptes.
+
+**SEO** : voir [SEO.md](SEO.md), qui contient les mots-clés par page, ce qui est fait et ce qui reste à faire.
 
 ## 6. Tests après mise en ligne
 
@@ -78,7 +94,7 @@ Adresse : `/espace`, avec un lien « Espace artisan » dans le pied de page. Ces
 - [ ] En-têtes de sécurité présents : `curl -I https://www.moi-plombier.fr`
 - [ ] Sur mobile : vérifier la barre d'appel, le menu, le formulaire et les liens `tel:` et WhatsApp
 - [ ] Déclarer `sitemap.xml` dans Google Search Console, puis lier la fiche Google Business
-- [ ] Espace artisan : définir le mot de passe via « Mot de passe oublié » (code reçu par email), se connecter, se déconnecter
+- [ ] Espace : définir les mots de passe ARTISAN et SUPER_ADMIN via « Mot de passe oublié », répondre à une demande « TEST », modifier un contenu puis vérifier le code source de la page (Schema.org à jour)
 - [ ] Contrôler les données structurées sur https://search.google.com/test/rich-results
 
 ## Arborescence

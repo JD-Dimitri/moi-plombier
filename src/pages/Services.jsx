@@ -67,10 +67,10 @@ export function ServiceDetail({ slug }) {
   if (!s) return <NotFound />
   return (
     <>
-      <Seo title={`${s.seoTitle} | ${site.brand}`} description={s.seoDescription} path={`/services/${s.slug}`} />
+      <Seo title={`${s.seoTitle} | ${site.brand}`} description={s.seoDescription} path={`/services/${s.slug}`} keywords={s.keywords} />
       <PageHero
-        kicker={`Service ${s.code}`}
-        title={s.title}
+        kicker={`Service ${s.code} · ${s.title}`}
+        title={s.h1}
         lead={s.intro}
         crumbs={[{ label: 'Services', to: '/services' }, { label: s.title }]}
       >

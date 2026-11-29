@@ -13,7 +13,7 @@ function setMeta(selector, attr, value) {
 }
 
 /** Met à jour title, description, canonical et Open Graph à chaque changement de page. */
-export default function Seo({ title, description, path = '/', noindex = false }) {
+export default function Seo({ title, description, path = '/', noindex = false, keywords }) {
   useEffect(() => {
     const url = `${site.url}${path === '/' ? '/' : path}`
     document.title = title
@@ -23,6 +23,7 @@ export default function Seo({ title, description, path = '/', noindex = false })
     setMeta('meta[property="og:description"]', 'content', description)
     setMeta('meta[property="og:url"]', 'content', url)
     setMeta('meta[name="robots"]', 'content', noindex ? 'noindex, follow' : 'index, follow')
-  }, [title, description, path, noindex])
+    if (keywords) setMeta('meta[name="keywords"]', 'content', keywords.join(', '))
+  }, [title, description, path, noindex, keywords])
   return null
 }

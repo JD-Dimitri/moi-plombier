@@ -7,6 +7,9 @@ import { site } from '../config/site.js'
 export const services = [
   {
     slug: 'plomberie-urgence',
+    // SEO : H1 avec le mot-clé principal + mots-clés secondaires (voir SEO.md)
+    h1: `Plombier urgence dans le ${site.zone.label}`,
+    keywords: ["plombier urgence Val d'Oise", 'plombier 24h/24 95', "fuite d'eau", 'dégât des eaux', 'plombier Cergy', 'plombier Argenteuil', 'réparation fuite', 'dépannage plomberie rapide'],
     code: '01',
     icon: 'drop',
     title: 'Plomberie urgence',
@@ -44,6 +47,9 @@ export const services = [
   },
   {
     slug: 'chauffage-chauffe-eau',
+    // SEO : H1 avec le mot-clé principal + mots-clés secondaires (voir SEO.md)
+    h1: `Dépannage chauffe-eau dans le ${site.zone.label}`,
+    keywords: ["dépannage chauffe-eau Val d'Oise", "ballon d'eau chaude en panne", "plus d'eau chaude", 'groupe de sécurité qui fuit', 'remplacement chauffe-eau', 'radiateur froid', 'purge radiateur'],
     code: '02',
     icon: 'flame',
     title: 'Chauffage & chauffe-eau',
@@ -81,6 +87,9 @@ export const services = [
   },
   {
     slug: 'canalisation-debouchage',
+    // SEO : H1 avec le mot-clé principal + mots-clés secondaires (voir SEO.md)
+    h1: `Débouchage WC et canalisation dans le ${site.zone.label}`,
+    keywords: ["débouchage WC Val d'Oise", 'WC bouché', 'évier bouché', 'débouchage canalisation', 'hydrocurage', 'furet', 'colonne bouchée'],
     code: '03',
     icon: 'pipe',
     title: 'Canalisation & débouchage',
@@ -118,6 +127,9 @@ export const services = [
   },
   {
     slug: 'salle-de-bain',
+    // SEO : H1 avec le mot-clé principal + mots-clés secondaires (voir SEO.md)
+    h1: `Plombier salle de bain dans le ${site.zone.label}`,
+    keywords: ['pose WC suspendu', 'remplacement WC', 'installation douche', 'remplacement baignoire par douche', 'meuble vasque', 'plombier salle de bain 95'],
     code: '04',
     icon: 'bath',
     title: 'Salle de bain',
@@ -157,6 +169,16 @@ export const services = [
 
 export const serviceBySlug = (slug) => services.find((s) => s.slug === slug)
 
+/**
+ * Mots-clés du site (voir SEO.md). Ils servent à rédiger titres, H1 et textes ;
+ * la balise meta keywords est ajoutée par principe mais Google l'ignore.
+ */
+export const siteKeywords = [
+  'plombier Val d\'Oise', 'plombier 95', 'plombier urgence', 'plombier 24h/24',
+  'dépannage plomberie', 'fuite d\'eau', 'chauffe-eau', 'débouchage WC',
+  'plombier Cergy', 'plombier Pontoise', 'plombier Argenteuil', 'plombier Sarcelles',
+]
+
 /** Déroulé commun à toutes les interventions. */
 export const steps = [
   { n: '01', title: 'Diagnostic', text: 'Nous identifions l’origine exacte du problème et mettons en sécurité si nécessaire.' },
@@ -179,6 +201,8 @@ export const whyUs = [
   { title: 'Travail propre et vérifié', text: 'Protection des sols, nettoyage en fin de chantier et contrôle de l’installation avant de partir.' },
 ]
 
+/** Les réponses qui dépendent de site.js sont des getters : elles suivent les contenus modifiés dans l'espace. */
+
 /**
  * Communes desservies. Liste par défaut = principales communes du Val d'Oise.
  * [À CONFIRMER avec Christophe] : remplacer par sa vraie zone.
@@ -194,7 +218,7 @@ export const communes = [
 export const faq = [
   {
     q: 'Intervenez-vous vraiment la nuit et le week-end ?',
-    a: `Oui, ${site.hours}, y compris les jours fériés. Appelez directement : vous tombez sur l’artisan, pas sur un standard.`,
+    get a() { return `Oui, ${site.hours}, y compris les jours fériés. Appelez directement : vous tombez sur l’artisan, pas sur un standard.` },
   },
   {
     q: 'Combien coûte une intervention ?',
@@ -202,15 +226,15 @@ export const faq = [
   },
   {
     q: 'En combien de temps pouvez-vous être là ?',
-    a: site.interventionDelay
+    get a() { return site.interventionDelay
       ? `En général ${site.interventionDelay}, selon votre commune et la circulation.`
-      : 'Le délai dépend de votre commune et de la circulation : il vous est indiqué au téléphone, au moment de l’appel.',
+      : 'Le délai dépend de votre commune et de la circulation : il vous est indiqué au téléphone, au moment de l’appel.' },
   },
   {
     q: 'Quels moyens de paiement acceptez-vous ?',
-    a: site.paymentMethods.length
+    get a() { return site.paymentMethods.length
       ? `${site.paymentMethods.join(', ')}.`
-      : 'Les moyens de paiement acceptés vous sont précisés au téléphone, avant l’intervention.',
+      : 'Les moyens de paiement acceptés vous sont précisés au téléphone, avant l’intervention.' },
   },
   {
     q: 'Mon assurance peut-elle prendre en charge la réparation ?',
@@ -218,6 +242,6 @@ export const faq = [
   },
   {
     q: 'Où intervenez-vous ?',
-    a: `Dans tout le ${site.zone.label}. Consultez la page Zones d’intervention, ou appelez si votre commune n’y figure pas.`,
+    get a() { return `Dans tout le ${site.zone.label}. Consultez la page Zones d’intervention, ou appelez si votre commune n’y figure pas.` },
   },
 ]

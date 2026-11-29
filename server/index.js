@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createAuthService, mountAuthRoutes } from './auth.js'
+import { createAdminService, mountAdminRoutes } from './admin.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -40,7 +41,9 @@ const env = {
   RETENTION_DAYS: Number(process.env.RETENTION_DAYS) || 1095, // 3 ans
   RATE_LIMIT_MAX: Number(process.env.RATE_LIMIT_MAX) || 5,
   RATE_LIMIT_WINDOW_MIN: Number(process.env.RATE_LIMIT_WINDOW_MIN) || 15,
-  ADMIN_EMAIL: process.env.ADMIN_EMAIL || '',          // compte de l'espace artisan
+  ADMIN_EMAIL: process.env.ADMIN_EMAIL || '',          // compte ARTISAN (Christophe)
+  SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL || '', // compte SUPER_ADMIN (développeur)
+  INDEX_HTML_PATH: process.env.INDEX_HTML_PATH || '',  // ex. /home/xxx/public_html/index.html
   SITE_ORIGIN: process.env.SITE_ORIGIN || 'https://www.moi-plombier.fr',
   COOKIE_SECURE: process.env.COOKIE_SECURE !== 'false', // false seulement en local (http)
 }
@@ -225,18 +228,21 @@ app.post(['/api/contact', '/contact'], rateLimit, async (req, res) => {
   res.json({ ok: true })
 })
 
-// Espace artisan (connexion, mot de passe oublié, demandes)
-const auth = createAuthService({
-  db,
-  adminEmail: env.ADMIN_EMAIL,
-  sendMail: async ({ to, subject, text }) => {
-    if (!mailer) throw new Error('SMTP non configuré')
-    await mailer.sendMail({ from: `"MOI PLOMBIER" <${env.MAIL_FROM}>`, to, subject, text })
-  },
-})
+// Espace connecté : comptes (ARTISAN / SUPER_ADMIN), demandes, réponses, contenus
+const sendMail = async ({ to, subject, text }) => {
+  if (!mailer) throw new Error('SMTP non configuré')
+  // Les réponses du client arrivent dans la boîte de l'artisan
+  await mailer.sendMail({ from: `"MOI PLOMBIER" <${env.MAIL_FROM}>`, replyTo: env.MAIL_TO || env.MAIL_FROM, to, subject, text })
+}
+const auth = createAuthService({ db, sendMail, adminEmail: env.ADMIN_EMAIL, superAdminEmail: env.SUPER_ADMIN_EMAIL })
 setInterval(() => auth.purge(), 60 * 60 * 1000).unref()
-mountAuthRoutes(app, { auth, db, cookieSecure: env.COOKIE_SECURE, allowedOrigin: env.SITE_ORIGIN })
-if (!env.ADMIN_EMAIL) console.warn('[auth] ADMIN_EMAIL vide : aucun compte pour l’espace artisan.')
+const gates = mountAuthRoutes(app, { auth, cookieSecure: env.COOKIE_SECURE, allowedOrigin: env.SITE_ORIGIN })
+const admin = createAdminService({ db, sendMail, indexHtmlPath: env.INDEX_HTML_PATH })
+mountAdminRoutes(app, { admin, auth, ...gates })
+const sync = admin.syncIndexHtml()
+if (!sync.updated) console.warn(`[contenus] index.html non synchronisé (${sync.reason}) : le site lira /api/site.`)
+if (!env.ADMIN_EMAIL) console.warn('[auth] ADMIN_EMAIL vide : aucun compte ARTISAN.')
+if (!env.SUPER_ADMIN_EMAIL) console.warn('[auth] SUPER_ADMIN_EMAIL vide : aucun compte SUPER_ADMIN.')
 
 app.use((req, res) => res.status(404).json({ ok: false, error: 'Introuvable' }))
 app.use((err, req, res, _next) => {

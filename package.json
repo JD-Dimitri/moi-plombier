@@ -5,10 +5,12 @@
   "type": "module",
   "description": "Site vitrine www.moi-plombier.fr — réalisé par j3ds",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "sync": "node scripts/sync-shared.mjs",
+    "dev": "npm run sync && vite",
+    "build": "vite build && npm run sync",
     "preview": "vite preview",
-    "server": "node server/index.js"
+    "server": "npm run sync && node server/index.js",
+    "test": "npm run sync && node server/auth.test.mjs && node server/admin.test.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

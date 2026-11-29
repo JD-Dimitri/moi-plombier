@@ -9,6 +9,7 @@ import Seo from '../components/Seo.jsx'
 import Icon from '../components/Icon.jsx'
 import { PasswordField, PasswordRules } from '../components/PasswordField.jsx'
 import { api, formatCode, passwordChecks } from '../lib/api.js'
+import { ContentEditor, Accounts } from './EspaceAdmin.jsx'
 
 function EspaceLayout({ title, children, wide = false }) {
   return (
@@ -186,8 +187,8 @@ export function Forgot() {
 // ------------------------------------------------------------------
 // 3. Tableau de bord  /espace/tableau-de-bord
 // ------------------------------------------------------------------
-function ChangePassword() {
-  const [open, setOpen] = useState(false)
+function ChangePassword({ open: initiallyOpen = false }) {
+  const [open, setOpen] = useState(initiallyOpen)
   const [current, setCurrent] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -238,60 +239,81 @@ const fmtDate = (s) => {
   return isNaN(d) ? s : d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-export function Dashboard() {
+function ReplyBox({ demande, onSent }) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  if (!demande.email) {
+    return <p className="reply__none muted">Pas d’email laissé par le client : répondez par téléphone ou WhatsApp.</p>
+  }
+  if (!open) {
+    return <button type="button" className="btn btn--dark btn--sm" onClick={() => setOpen(true)}><Icon name="mail" size={16} /> Répondre par email</button>
+  }
+  async function send(e) {
+    e.preventDefault()
+    setErr('')
+    if (text.trim().length < 2) return setErr('Écrivez votre message.')
+    setBusy(true)
+    try {
+      const r = await api(`/admin/demandes/${demande.id}/repondre`, { message: text })
+      if (!r.ok) return setErr(r.error || 'Envoi impossible.')
+      setText(''); setOpen(false); onSent()
+    } catch { setErr('Serveur injoignable.') } finally { setBusy(false) }
+  }
+  return (
+    <form className="reply" onSubmit={send} noValidate>
+      <label htmlFor={`r-${demande.id}`}>Réponse à {demande.nom} <span className="muted">({demande.email})</span></label>
+      <textarea id={`r-${demande.id}`} rows={5} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Bonjour, je peux passer aujourd’hui à…" autoFocus />
+      <p className="muted reply__hint">« Bonjour {demande.nom}, » et votre signature sont ajoutés automatiquement, avec le rappel de sa demande.</p>
+      {err && <Alert>{err}</Alert>}
+      <div className="reply__actions">
+        <button type="submit" className="btn btn--call btn--sm" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer la réponse'}</button>
+        <button type="button" className="linklike" onClick={() => setOpen(false)}>Annuler</button>
+      </div>
+    </form>
+  )
+}
+
+function Demandes() {
   const { navigate } = useRouter()
-  const [user, setUser] = useState(null)
   const [demandes, setDemandes] = useState(null)
   const [filter, setFilter] = useState('nouvelle')
   const [error, setError] = useState('')
 
   const load = async () => {
-    const r = await api('/admin/demandes')
-    if (r.status === 401) return navigate('/espace')
-    if (!r.ok) return setError(r.error || 'Chargement impossible.')
-    setDemandes(r.demandes)
+    try {
+      const r = await api('/admin/demandes')
+      if (r.status === 401) return navigate('/espace')
+      if (!r.ok) return setError(r.error || 'Chargement impossible.')
+      setDemandes(r.demandes)
+    } catch { setError('Serveur injoignable.') }
   }
-
-  useEffect(() => {
-    api('/auth/me')
-      .then((r) => { if (!r.ok) return navigate('/espace'); setUser(r.user); load() })
-      .catch(() => setError('Serveur injoignable.'))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [])
 
   async function setStatut(id, statut) {
     const r = await api(`/admin/demandes/${id}/statut`, { statut })
     if (r.ok) setDemandes((list) => list.map((d) => (d.id === id ? { ...d, statut } : d)))
   }
   async function remove(id) {
-    if (!window.confirm('Supprimer définitivement cette demande ?')) return
+    if (!window.confirm('Supprimer définitivement cette demande et ses réponses ?')) return
     const r = await api(`/admin/demandes/${id}/supprimer`, {})
     if (r.ok) setDemandes((list) => list.filter((d) => d.id !== id))
   }
-  async function logout() {
-    await api('/auth/logout', {}).catch(() => {})
-    navigate('/espace')
-  }
-
-  if (!user) return <EspaceLayout title="Chargement…">{error && <Alert>{error}</Alert>}</EspaceLayout>
 
   const counts = { nouvelle: 0, traitee: 0 }
   demandes?.forEach((d) => { counts[d.statut] = (counts[d.statut] || 0) + 1 })
   const shown = demandes?.filter((d) => filter === 'toutes' || d.statut === filter) ?? []
 
   return (
-    <EspaceLayout title="Tableau de bord" wide>
-      <div className="espace__bar">
-        <span className="muted">Connecté : <strong>{user.email}</strong></span>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={logout}><Icon name="logout" size={16} /> Déconnexion</button>
-      </div>
-
-      <div className="tabs" role="tablist" aria-label="Filtrer les demandes">
+    <>
+      <div className="tabs tabs--sub" role="tablist" aria-label="Filtrer les demandes">
         {[['nouvelle', `Nouvelles (${counts.nouvelle})`], ['traitee', `Traitées (${counts.traitee})`], ['toutes', `Toutes (${demandes?.length ?? 0})`]].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={filter === k} className={`tab ${filter === k ? 'is-active' : ''}`} onClick={() => setFilter(k)}>{l}</button>
         ))}
       </div>
-
       {error && <Alert>{error}</Alert>}
       {demandes === null ? <p className="muted center">Chargement…</p> : shown.length === 0 ? (
         <p className="muted center espace__empty">Aucune demande ici pour le moment.</p>
@@ -306,22 +328,80 @@ export function Dashboard() {
               <p className="demande__meta">
                 {d.service && <span className="tag">{d.service}</span>}
                 {d.commune && <span><Icon name="pin" size={14} /> {d.commune}</span>}
+                {d.email && <span><Icon name="mail" size={14} /> {d.email}</span>}
               </p>
               <p className="demande__msg">{d.message}</p>
+
+              {d.reponses?.length > 0 && (
+                <ul className="thread" aria-label="Réponses envoyées">
+                  {d.reponses.map((r) => (
+                    <li key={r.id} className={`thread__item ${r.envoye ? '' : 'is-failed'}`}>
+                      <span className="thread__meta">
+                        {r.envoye ? '✓ Envoyée' : '✗ Non envoyée'} · {new Date(r.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · {r.auteur}
+                      </span>
+                      <span className="thread__msg">{r.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
               <div className="demande__actions">
+                <ReplyBox demande={d} onSent={load} />
                 <a className="btn btn--call btn--sm" href={`tel:${d.telephone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={16} /> {d.telephone}</a>
-                {d.email && <a className="btn btn--ghost btn--sm" href={`mailto:${d.email}`}><Icon name="mail" size={16} /> Email</a>}
                 {d.statut === 'traitee'
                   ? <button type="button" className="btn btn--ghost btn--sm" onClick={() => setStatut(d.id, 'nouvelle')}>Remettre en nouvelle</button>
-                  : <button type="button" className="btn btn--dark btn--sm" onClick={() => setStatut(d.id, 'traitee')}><Icon name="check" size={16} /> Marquer traitée</button>}
+                  : <button type="button" className="btn btn--ghost btn--sm" onClick={() => setStatut(d.id, 'traitee')}><Icon name="check" size={16} /> Marquer traitée</button>}
                 <button type="button" className="btn btn--sm btn--danger-link" onClick={() => remove(d.id)}>Supprimer</button>
               </div>
             </li>
           ))}
         </ul>
       )}
+    </>
+  )
+}
 
-      <ChangePassword />
+export function Dashboard() {
+  const { navigate } = useRouter()
+  const [user, setUser] = useState(null)
+  const [tab, setTab] = useState('demandes')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api('/auth/me')
+      .then((r) => { if (!r.ok) return navigate('/espace'); setUser(r.user) })
+      .catch(() => setError('Serveur injoignable.'))
+  }, [navigate])
+
+  async function logout() {
+    await api('/auth/logout', {}).catch(() => {})
+    navigate('/espace')
+  }
+
+  if (!user) return <EspaceLayout title="Chargement…">{error && <Alert>{error}</Alert>}</EspaceLayout>
+
+  const isSuper = user.role === 'SUPER_ADMIN'
+  const tabs = [['demandes', 'Demandes'], ...(isSuper ? [['contenus', 'Contenus du site'], ['comptes', 'Comptes']] : []), ['securite', 'Mot de passe']]
+
+  return (
+    <EspaceLayout title="Tableau de bord" wide>
+      <div className="espace__bar">
+        <span className="muted">
+          Connecté : <strong>{user.email}</strong> <span className={`role role--${user.role}`}>{user.role}</span>
+        </span>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={logout}><Icon name="logout" size={16} /> Déconnexion</button>
+      </div>
+
+      <div className="tabs tabs--main" role="tablist" aria-label="Sections de l’espace">
+        {tabs.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? 'is-active' : ''}`} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'demandes' && <Demandes />}
+      {tab === 'contenus' && isSuper && <ContentEditor />}
+      {tab === 'comptes' && isSuper && <Accounts />}
+      {tab === 'securite' && <ChangePassword open />}
     </EspaceLayout>
   )
 }

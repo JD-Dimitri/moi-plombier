@@ -425,6 +425,48 @@ body:has(main.is-espace) { padding-bottom: 0; } /* pas de barre d'appel ici */
 .demande__actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .demande__actions .btn--ghost { color: var(--navy); }
 .btn--danger-link { background: none; color: var(--red-dark); text-decoration: underline; text-transform: none; letter-spacing: 0; font-family: var(--font-text); font-weight: 600; }
+.tabs--main { margin-bottom: 1.4rem; flex-wrap: wrap; overflow: visible; row-gap: .2rem; }
+.tabs--main .tab { font-family: var(--font-title); text-transform: uppercase; letter-spacing: .04em; font-size: 1.02rem; }
+.tabs--sub .tab { font-size: .9rem; }
+.role { display: inline-block; font: 700 .7rem/1 var(--font-text); letter-spacing: .06em; padding: .28rem .45rem; border-radius: 4px; vertical-align: middle; }
+.role--ARTISAN { background: var(--navy); color: var(--white); }
+.role--SUPER_ADMIN { background: var(--orange); color: var(--white); }
+
+/* Réponses aux clients */
+.thread { list-style: none; margin: 0 0 .9rem; padding: 0 0 0 .9rem; border-left: 3px solid var(--line); display: grid; gap: .55rem; }
+.thread__item { display: grid; gap: .15rem; }
+.thread__meta { font-size: .8rem; color: #11613A; font-weight: 600; }
+.thread__item.is-failed .thread__meta { color: var(--red-dark); }
+.thread__msg { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .93rem; }
+.reply { flex-basis: 100%; display: grid; gap: .45rem; background: var(--offwhite); padding: .9rem; border-radius: var(--radius-sm); }
+.reply label { font-weight: 700; font-size: .92rem; }
+.reply textarea { width: 100%; padding: .7rem; border: 2px solid #D3D1C9; border-radius: var(--radius-sm); background: var(--white); resize: vertical; }
+.reply textarea:focus { outline: none; border-color: var(--navy); }
+.reply__hint { font-size: .8rem; margin: 0; }
+.reply__actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.reply__none { flex-basis: 100%; font-size: .85rem; margin: 0; }
+.linklike--danger { color: var(--red-dark); }
+
+/* Contenus (SUPER_ADMIN) */
+.admin-group { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 1rem 1.1rem 1.2rem; margin: 0; display: grid; gap: .9rem; min-width: 0; }
+.admin-group legend { font-family: var(--font-title); font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 0 .4rem; color: var(--navy); }
+.admin-form textarea { width: 100%; padding: .7rem .8rem; border: 2px solid #D3D1C9; border-radius: var(--radius-sm); }
+.faq-edit { display: grid; gap: .5rem; padding-bottom: .9rem; border-bottom: 1px dashed var(--line); }
+.faq-edit__actions { display: flex; gap: 1.2rem; font-size: .88rem; }
+.admin-add { justify-self: start; color: var(--navy) !important; }
+.admin-save { position: sticky; bottom: .8rem; box-shadow: 0 8px 20px rgba(30, 42, 63, .25); }
+
+/* Comptes (SUPER_ADMIN) */
+.accounts__list { list-style: none; margin: 0 0 1.4rem; padding: 0; display: grid; gap: .7rem; }
+.account { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .9rem 1rem; }
+.account.is-off { opacity: .6; }
+.account__head { display: flex; justify-content: space-between; gap: .8rem; flex-wrap: wrap; align-items: center; overflow-wrap: anywhere; }
+.account__meta { margin: .3rem 0 .6rem; font-size: .87rem; color: var(--text-2); }
+.account__actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.account__actions .btn--ghost, .demande__actions .btn--ghost { color: var(--navy); }
+.accounts__new { border-top: 1px solid var(--line); padding-top: 1rem; }
+.accounts__new .btn { justify-self: start; }
+
 .espace__panel { border: 1px solid var(--line); border-radius: var(--radius-sm); margin-top: 1rem; }
 .espace__panel .form { padding: 0 1.1rem 1.2rem; }
 .espace__panel-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.1rem; background: none; border: 0; cursor: pointer; font-weight: 700; color: var(--navy); }

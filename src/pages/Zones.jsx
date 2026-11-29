@@ -25,7 +25,7 @@ export default function Zones() {
 
       <section className="section">
         <div className="container">
-          <SectionHead kicker={site.zone.label} title="Communes desservies" text="Votre commune n’apparaît pas ? Appelez : nous vous dirons si nous pouvons intervenir." />
+          <SectionHead kicker={site.zone.label} title={`Plombier dans votre commune du ${site.zone.name}`} text="Votre commune n’apparaît pas ? Appelez : nous vous dirons si nous pouvons intervenir." />
           <ul className="communes communes--all">
             {communes.map((c) => <li key={c}><Icon name="pin" size={16} /> {c}</li>)}
           </ul>

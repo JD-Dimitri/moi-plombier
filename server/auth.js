@@ -77,7 +77,9 @@ export function normalizeCode(input) {
 // ------------------------------------------------------------
 // Service (sans Express)
 // ------------------------------------------------------------
-export function createAuthService({ db, sendMail, adminEmail, siteName = 'MOI PLOMBIER', log = console }) {
+export const ROLES = ['ARTISAN', 'SUPER_ADMIN']
+
+export function createAuthService({ db, sendMail, adminEmail, superAdminEmail, siteName = 'MOI PLOMBIER', log = console }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,10 +107,20 @@ export function createAuthService({ db, sendMail, adminEmail, siteName = 'MOI PL
     );
   `)
 
+  // Migration : rôles et activation des comptes
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)
+  if (!userCols.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'ARTISAN'")
+  if (!userCols.includes('active')) db.exec('ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1')
+
   const q = {
     userByEmail: db.prepare('SELECT * FROM users WHERE email = ?'),
     userById: db.prepare('SELECT * FROM users WHERE id = ?'),
-    insertUser: db.prepare('INSERT INTO users (email, created_at) VALUES (?, ?)'),
+    insertUser: db.prepare('INSERT INTO users (email, created_at, role) VALUES (?, ?, ?)'),
+    setRole: db.prepare('UPDATE users SET role = ? WHERE id = ?'),
+    setActive: db.prepare('UPDATE users SET active = ? WHERE id = ?'),
+    deleteUser: db.prepare('DELETE FROM users WHERE id = ?'),
+    listUsers: db.prepare('SELECT id, email, role, active, created_at, password_changed_at, password_hash IS NOT NULL AS has_password, (SELECT COUNT(*) FROM sessions s WHERE s.user_id = users.id AND s.expires_at > ?) AS sessions FROM users ORDER BY role DESC, email'),
+    countSuperAdmins: db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'SUPER_ADMIN' AND active = 1"),
     setPassword: db.prepare('UPDATE users SET password_hash = ?, password_changed_at = ?, failed_logins = 0, locked_until = 0 WHERE id = ?'),
     setFails: db.prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?'),
     insertSession: db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)'),
@@ -126,10 +138,18 @@ export function createAuthService({ db, sendMail, adminEmail, siteName = 'MOI PL
     purgeCodes: db.prepare('DELETE FROM reset_codes WHERE expires_at <= ?'),
   }
 
-  // Compte de l'artisan créé au démarrage (sans mot de passe : à définir via « oublié »)
-  if (adminEmail && !q.userByEmail.get(adminEmail)) {
-    q.insertUser.run(adminEmail.trim().toLowerCase(), now())
-    log.log(`[auth] compte ${adminEmail} créé — définir le mot de passe via « Mot de passe oublié ».`)
+  // Comptes créés au démarrage (sans mot de passe : à définir via « Mot de passe oublié »)
+  //  - ADMIN_EMAIL       → ARTISAN     (Christophe : demandes + réponses)
+  //  - SUPER_ADMIN_EMAIL → SUPER_ADMIN (développeur : + contenus + comptes)
+  for (const [email, role] of [[adminEmail, 'ARTISAN'], [superAdminEmail, 'SUPER_ADMIN']]) {
+    if (!email) continue
+    const existing = q.userByEmail.get(email.trim())
+    if (!existing) {
+      q.insertUser.run(email.trim().toLowerCase(), now(), role)
+      log.log(`[auth] compte ${role} ${email} créé — définir le mot de passe via « Mot de passe oublié ».`)
+    } else if (role === 'SUPER_ADMIN' && existing.role !== 'SUPER_ADMIN') {
+      q.setRole.run('SUPER_ADMIN', existing.id)
+    }
   }
 
   const purge = () => { q.purgeSessions.run(now()); q.purgeCodes.run(now() - 24 * 3600e3) }
@@ -141,7 +161,7 @@ export function createAuthService({ db, sendMail, adminEmail, siteName = 'MOI PL
     return { token, maxAgeSec: SESSION_HOURS * 3600 }
   }
 
-  const publicUser = (u) => ({ email: u.email, passwordChangedAt: u.password_changed_at })
+  const publicUser = (u) => ({ email: u.email, role: u.role, passwordChangedAt: u.password_changed_at })
 
   return {
     purge,
@@ -160,6 +180,7 @@ export function createAuthService({ db, sendMail, adminEmail, siteName = 'MOI PL
         return generic
       }
       q.setFails.run(0, 0, u.id)
+      if (!u.active) return { ok: false, error: 'Ce compte est désactivé. Contactez l’administrateur.' }
       const s = createSession(u.id)
       return { ok: true, token: s.token, maxAgeSec: s.maxAgeSec, user: publicUser(u) }
     },
@@ -172,7 +193,50 @@ export function createAuthService({ db, sendMail, adminEmail, siteName = 'MOI PL
       const s = q.sessionByHash.get(sha256(token), now())
       if (!s) return null
       const u = q.userById.get(s.user_id)
-      return u ? { ...publicUser(u), id: u.id } : null
+      if (!u || !u.active) return null
+      return { ...publicUser(u), id: u.id }
+    },
+
+    // ---------------- Gestion des comptes (SUPER_ADMIN) ----------------
+    listUsers() {
+      return q.listUsers.all(now()).map((u) => ({ ...u, active: Boolean(u.active), has_password: Boolean(u.has_password) }))
+    },
+
+    /** Nouveau compte ARTISAN, sans mot de passe (défini par la personne via « oublié »). */
+    createUser(email) {
+      const e = String(email || '').trim().toLowerCase()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 120) return { ok: false, error: 'Adresse email invalide.' }
+      if (q.userByEmail.get(e)) return { ok: false, error: 'Ce compte existe déjà.' }
+      q.insertUser.run(e, now(), 'ARTISAN')
+      return { ok: true }
+    },
+
+    /** Activer / désactiver (désactiver ferme ses sessions). Interdit sur soi-même. */
+    setActive(actorId, userId, active) {
+      const u = q.userById.get(userId)
+      if (!u) return { ok: false, error: 'Compte introuvable.' }
+      if (u.id === actorId) return { ok: false, error: 'Vous ne pouvez pas désactiver votre propre compte.' }
+      if (!active && u.role === 'SUPER_ADMIN' && q.countSuperAdmins.get().n <= 1) return { ok: false, error: 'Il doit rester au moins un SUPER_ADMIN actif.' }
+      q.setActive.run(active ? 1 : 0, u.id)
+      if (!active) q.deleteUserSessions.run(u.id)
+      return { ok: true }
+    },
+
+    /** Déconnecter un compte de tous ses appareils. */
+    logoutUser(userId) {
+      if (!q.userById.get(userId)) return { ok: false, error: 'Compte introuvable.' }
+      q.deleteUserSessions.run(userId)
+      return { ok: true }
+    },
+
+    deleteUser(actorId, userId) {
+      const u = q.userById.get(userId)
+      if (!u) return { ok: false, error: 'Compte introuvable.' }
+      if (u.id === actorId) return { ok: false, error: 'Vous ne pouvez pas supprimer votre propre compte.' }
+      if (u.role === 'SUPER_ADMIN') return { ok: false, error: 'Un compte SUPER_ADMIN ne se supprime pas depuis le site.' }
+      q.deleteUserSessions.run(u.id)
+      q.deleteUser.run(u.id)
+      return { ok: true }
     },
 
     /**
@@ -294,7 +358,6 @@ export function mountAuthRoutes(app, { auth, db, cookieSecure = true, allowedOri
   }
 
   const r = (p) => [`/api/auth${p}`, `/auth${p}`] // cPanel peut monter l'app sur /api
-  const ra = (p) => [`/api/admin${p}`, `/admin${p}`]
 
   app.post(r('/login'), guard, limit(10, 15), (req, res) => {
     const out = auth.login(req.body?.email, req.body?.password)
@@ -309,7 +372,7 @@ export function mountAuthRoutes(app, { auth, db, cookieSecure = true, allowedOri
     res.json({ ok: true })
   })
 
-  app.get(r('/me'), requireUser, (req, res) => res.json({ ok: true, user: { email: req.user.email, passwordChangedAt: req.user.passwordChangedAt } }))
+  app.get(r('/me'), requireUser, (req, res) => res.json({ ok: true, user: { email: req.user.email, role: req.user.role, passwordChangedAt: req.user.passwordChangedAt } }))
 
   app.post(r('/forgot'), guard, limit(5, 60), async (req, res) => {
     try { await auth.forgot(req.body?.email) } catch (e) { console.error('[auth] envoi du code impossible :', e.message) }
@@ -326,24 +389,5 @@ export function mountAuthRoutes(app, { auth, db, cookieSecure = true, allowedOri
     res.status(out.ok ? 200 : 400).json(out)
   })
 
-  // --- Demandes reçues par le formulaire -------------------------------
-  const cols = db.prepare('PRAGMA table_info(demandes)').all().map((c) => c.name)
-  if (!cols.includes('statut')) db.exec("ALTER TABLE demandes ADD COLUMN statut TEXT NOT NULL DEFAULT 'nouvelle'")
-  const listDemandes = db.prepare('SELECT id, created_at, nom, telephone, email, commune, service, message, statut, email_sent FROM demandes ORDER BY id DESC LIMIT 200')
-  const setStatut = db.prepare('UPDATE demandes SET statut = ? WHERE id = ?')
-  const delDemande = db.prepare('DELETE FROM demandes WHERE id = ?')
-  const STATUTS = ['nouvelle', 'traitee']
-
-  app.get(ra('/demandes'), requireUser, (req, res) => res.json({ ok: true, demandes: listDemandes.all() }))
-
-  app.post(ra('/demandes/:id/statut'), guard, requireUser, (req, res) => {
-    if (!STATUTS.includes(req.body?.statut)) return res.status(400).json({ ok: false, error: 'Statut invalide.' })
-    const { changes } = setStatut.run(req.body.statut, Number(req.params.id))
-    res.status(changes ? 200 : 404).json({ ok: Boolean(changes) })
-  })
-
-  app.post(ra('/demandes/:id/supprimer'), guard, requireUser, (req, res) => {
-    const { changes } = delDemande.run(Number(req.params.id))
-    res.status(changes ? 200 : 404).json({ ok: Boolean(changes) })
-  })
+  return { guard, limit, requireUser }
 }
