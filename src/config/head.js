@@ -139,7 +139,7 @@ export function buildSitemap(lastmod = new Date().toISOString().slice(0, 10)) {
 }
 
 export function buildRobots() {
-  return `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${site.url}/sitemap.xml\n`
+  return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /espace\n\nSitemap: ${site.url}/sitemap.xml\n`
 }
 
 export { fullAddress }

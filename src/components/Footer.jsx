@@ -49,6 +49,7 @@ export default function Footer() {
             <li><Link to="/politique-de-confidentialite">Politique de confidentialité</Link></li>
             <li><Link to="/conditions-utilisation">Conditions d’utilisation</Link></li>
             <li><Link to="/contact">Contact</Link></li>
+            <li><Link to="/espace" rel="nofollow"><Icon name="lock" size={16} /> Espace artisan</Link></li>
           </ul>
         </div>
       </div>

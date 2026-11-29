@@ -55,7 +55,22 @@ npm run dev         # site sur :5173 (proxy /api -> :3001)
 Le serveur accepte `/api/contact` comme `/contact`, selon la façon dont cPanel monte l'application.
 Pour vérifier : `https://www.moi-plombier.fr/api/health` doit renvoyer `{"ok":true,"mail":true}`.
 
-## 5. Tests après mise en ligne
+## 5. Espace artisan (privé)
+
+Adresse : `/espace`, avec un lien « Espace artisan » dans le pied de page. Ces pages ne sont pas indexées (`noindex` + `robots.txt`).
+
+- **Premier accès** : le compte `ADMIN_EMAIL` (dans `.env`) est créé au démarrage du serveur, **sans mot de passe**. Pour le définir, cliquer sur « Mot de passe oublié ? ». Un code `XXXX-XXXX-XXXX-XXXX` arrive par email ; on saisit ensuite le code, le mot de passe et sa confirmation.
+- **Tableau de bord** : affiche les demandes reçues par le formulaire, avec les actions appeler, répondre par email, marquer traitée et supprimer. On y modifie aussi son mot de passe : actuel, nouveau et confirmation.
+- **Sécurité** :
+  - mots de passe hachés avec scrypt ;
+  - session dans un cookie `HttpOnly` / `Secure` / `SameSite=Strict`, valable 12 h ;
+  - compte bloqué 15 min après 5 échecs de connexion ;
+  - code valable 15 min, à usage unique, 5 essais au maximum, 3 envois au maximum par heure ;
+  - après une réinitialisation, toutes les sessions sont fermées.
+- **En local**, mettre `SITE_ORIGIN=http://localhost:5173` et `COOKIE_SECURE=false` dans `server/.env`.
+- **Tests** : `node server/auth.test.mjs` (Node 22+) lance 26 tests sur la connexion, les codes et les blocages.
+
+## 6. Tests après mise en ligne
 
 - [ ] Envoyer un formulaire « TEST + date » : la demande doit être enregistrée **et** l'email reçu (vérifier les spams)
 - [ ] `/.env`, `/.git/config`, `/data/moi-plombier.db`, `/server/index.js` doivent répondre **403 ou 404**. Tester avec `curl -I` : avec le routage SPA, voir la page s'afficher ne prouve rien.
@@ -63,6 +78,7 @@ Pour vérifier : `https://www.moi-plombier.fr/api/health` doit renvoyer `{"ok":t
 - [ ] En-têtes de sécurité présents : `curl -I https://www.moi-plombier.fr`
 - [ ] Sur mobile : vérifier la barre d'appel, le menu, le formulaire et les liens `tel:` et WhatsApp
 - [ ] Déclarer `sitemap.xml` dans Google Search Console, puis lier la fiche Google Business
+- [ ] Espace artisan : définir le mot de passe via « Mot de passe oublié » (code reçu par email), se connecter, se déconnecter
 - [ ] Contrôler les données structurées sur https://search.google.com/test/rich-results
 
 ## Arborescence

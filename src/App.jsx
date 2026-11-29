@@ -8,6 +8,7 @@ import Zones from './pages/Zones.jsx'
 import Contact from './pages/Contact.jsx'
 import { MentionsLegales, Confidentialite, Conditions } from './pages/Legal.jsx'
 import NotFound from './pages/NotFound.jsx'
+import { Login, Forgot, Dashboard } from './pages/Espace.jsx'
 
 const routes = {
   '/': Home,
@@ -17,6 +18,9 @@ const routes = {
   '/mentions-legales': MentionsLegales,
   '/politique-de-confidentialite': Confidentialite,
   '/conditions-utilisation': Conditions,
+  '/espace': Login,
+  '/espace/mot-de-passe-oublie': Forgot,
+  '/espace/tableau-de-bord': Dashboard,
 }
 
 function resolve(path) {
@@ -43,11 +47,11 @@ export default function App() {
       <a className="skip-link" href="#contenu">Aller au contenu</a>
       <TopBar />
       <Header />
-      <main id="contenu" ref={mainRef} tabIndex={-1}>
+      <main id="contenu" className={path.startsWith('/espace') ? 'is-espace' : undefined} ref={mainRef} tabIndex={-1}>
         <Page key={path} {...props} />
       </main>
       <Footer />
-      <MobileCallBar />
+      {!path.startsWith('/espace') && <MobileCallBar />}
     </>
   )
 }

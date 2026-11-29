@@ -11,6 +11,7 @@ import nodemailer from 'nodemailer'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createAuthService, mountAuthRoutes } from './auth.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -39,6 +40,9 @@ const env = {
   RETENTION_DAYS: Number(process.env.RETENTION_DAYS) || 1095, // 3 ans
   RATE_LIMIT_MAX: Number(process.env.RATE_LIMIT_MAX) || 5,
   RATE_LIMIT_WINDOW_MIN: Number(process.env.RATE_LIMIT_WINDOW_MIN) || 15,
+  ADMIN_EMAIL: process.env.ADMIN_EMAIL || '',          // compte de l'espace artisan
+  SITE_ORIGIN: process.env.SITE_ORIGIN || 'https://www.moi-plombier.fr',
+  COOKIE_SECURE: process.env.COOKIE_SECURE !== 'false', // false seulement en local (http)
 }
 
 // ------------------------------------------------------------
@@ -48,6 +52,7 @@ const dataDir = path.join(__dirname, 'data')
 fs.mkdirSync(dataDir, { recursive: true })
 const db = new Database(path.join(dataDir, 'moi-plombier.db'))
 db.pragma('journal_mode = WAL')
+db.pragma('foreign_keys = ON')
 db.exec(`
   CREATE TABLE IF NOT EXISTS demandes (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -219,6 +224,19 @@ app.post(['/api/contact', '/contact'], rateLimit, async (req, res) => {
 
   res.json({ ok: true })
 })
+
+// Espace artisan (connexion, mot de passe oublié, demandes)
+const auth = createAuthService({
+  db,
+  adminEmail: env.ADMIN_EMAIL,
+  sendMail: async ({ to, subject, text }) => {
+    if (!mailer) throw new Error('SMTP non configuré')
+    await mailer.sendMail({ from: `"MOI PLOMBIER" <${env.MAIL_FROM}>`, to, subject, text })
+  },
+})
+setInterval(() => auth.purge(), 60 * 60 * 1000).unref()
+mountAuthRoutes(app, { auth, db, cookieSecure: env.COOKIE_SECURE, allowedOrigin: env.SITE_ORIGIN })
+if (!env.ADMIN_EMAIL) console.warn('[auth] ADMIN_EMAIL vide : aucun compte pour l’espace artisan.')
 
 app.use((req, res) => res.status(404).json({ ok: false, error: 'Introuvable' }))
 app.use((err, req, res, _next) => {

@@ -34,11 +34,6 @@ export default function ContactForm({ defaultService = '' }) {
     setErrors(errs)
     if (Object.keys(errs).length) return
     setStatus('sending')
-    // Version autonome de démonstration : pas de serveur, on simule l'envoi
-    if (typeof window !== 'undefined' && window.__MP_DEMO__) {
-      setTimeout(() => setStatus('ok'), 600)
-      return
-    }
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
