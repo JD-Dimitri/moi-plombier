@@ -166,7 +166,8 @@ h3 { font-size: 1.45rem; font-weight: 700; line-height: 1.1; text-transform: upp
 .header__brand { text-decoration: none; margin-right: auto; }
 .logo { display: inline-flex; align-items: center; gap: .55rem; font-weight: 800; font-size: 1.6rem; letter-spacing: .03em; line-height: 1; }
 .logo__text { display: inline-flex; align-items: center; gap: .4rem; }
-.logo__pill { background: var(--yellow); color: var(--anthracite); padding: .12em .42em .08em; border-radius: 5px; }
+.logo__key { height: 1.45em; width: auto; overflow: visible; flex-shrink: 0; }
+.logo__key-text { font-family: var(--font-title); font-weight: 800; font-size: 19px; dominant-baseline: auto; letter-spacing: .06em; fill: var(--anthracite); }
 .logo__word { color: var(--white); }
 
 .nav { display: flex; align-items: center; gap: .3rem; }
@@ -535,6 +536,13 @@ body:has(main.is-espace) { padding-bottom: 0; } /* pas de barre d'appel ici */
   .footer__list { justify-items: center; }
   .footer__bottom-inner { justify-content: center; text-align: center; }
   .contact-card strong, .footer__list a { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 400px) {
+  .logo { font-size: 1.15rem; gap: .4rem; }
+  .logo__mark { width: 34px; height: 34px; }
+  .logo__text { gap: .3rem; }
+  .header__inner { gap: .6rem; }
 }
 
 @media (max-width: 360px) {
