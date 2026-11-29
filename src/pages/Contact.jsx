@@ -27,7 +27,7 @@ export default function Contact() {
               <span className="contact-card__label">Téléphone — {site.hours}</span>
               <strong>{site.phone.display}</strong>
             </a>
-            <a className="contact-card" href={waHref()} target="_blank" rel="noopener noreferrer">
+            <a className="contact-card contact-card--wa" href={waHref()} target="_blank" rel="noopener noreferrer">
               <Icon name="chat" size={28} />
               <span className="contact-card__label">WhatsApp — photos bienvenues</span>
               <strong>Envoyer un message</strong>
