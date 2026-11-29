@@ -1,0 +1,71 @@
+# ============================================================
+#  www.moi-plombier.fr — .htaccess (public_html)
+#  Réécriture SPA + blocages + en-têtes de sécurité
+# ============================================================
+
+Options -Indexes
+ServerSignature Off
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # --- 1. HTTPS obligatoire -----------------------------------
+  RewriteCond %{HTTPS} off
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # --- 2. sans-www -> www ------------------------------------
+  RewriteCond %{HTTP_HOST} !^www\. [NC]
+  RewriteRule ^ https://www.%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # --- 3. Fichiers et dossiers sensibles -> 403 ----------------
+  # Fichiers cachés (.env, .git, .htpasswd…) sauf .well-known (certificats SSL)
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+  # Bases de données, journaux, sauvegardes, sources
+  RewriteRule \.(db|sqlite|sqlite3|db-journal|log|env|bak|old|sql|ini|sh|map)$ - [F,L,NC]
+  # Dossiers qui ne doivent jamais être servis
+  RewriteRule ^(data|server|node_modules|src)(/|$) - [F,L,NC]
+  RewriteRule (^|/)(package(-lock)?\.json|composer\.(json|lock))$ - [F,L,NC]
+
+  # --- 4. API : laissée à l'application Node.js (cPanel) ------
+  RewriteRule ^api(/|$) - [L]
+
+  # --- 5. Routage SPA : tout le reste -> index.html -----------
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+  RewriteRule ^ /index.html [L]
+</IfModule>
+
+# Double sécurité si mod_rewrite ne s'applique pas
+<FilesMatch "(^\.|\.(db|sqlite|sqlite3|log|env|bak|sql|ini)$)">
+  Require all denied
+</FilesMatch>
+
+# --- En-têtes de sécurité -------------------------------------
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+  Header always unset X-Powered-By
+
+  # Cache : fichiers versionnés par Vite = 1 an ; index.html = toujours revalidé
+  <FilesMatch "\.(js|css|woff2|svg|png|jpg|jpeg|webp|avif|ico)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "(index\.html|site\.webmanifest|sitemap\.xml|robots\.txt)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
+# --- Types et compression -------------------------------------
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType font/woff2 .woff2
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json application/xml image/svg+xml application/manifest+json
+</IfModule>

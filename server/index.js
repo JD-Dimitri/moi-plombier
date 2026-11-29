@@ -1,0 +1,232 @@
+/**
+ * MOI PLOMBIER — API du formulaire de contact
+ * Express + SQLite (better-sqlite3) + email (nodemailer, SMTP o2switch)
+ *
+ * À déployer HORS de public_html (ex. ~/moi-plombier-api) et à lancer
+ * via « Setup Node.js App » de cPanel. Voir README.md.
+ */
+import express from 'express'
+import Database from 'better-sqlite3'
+import nodemailer from 'nodemailer'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+// ------------------------------------------------------------
+// 1. Variables d'environnement (.env à côté de ce fichier)
+// ------------------------------------------------------------
+function loadEnv(file) {
+  if (!fs.existsSync(file)) return
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/)
+    if (!m || line.trim().startsWith('#')) continue
+    const value = m[2].replace(/^(['"])(.*)\1$/, '$2')
+    if (process.env[m[1]] === undefined) process.env[m[1]] = value
+  }
+}
+loadEnv(path.join(__dirname, '.env'))
+
+const env = {
+  PORT: Number(process.env.PORT) || 3001,
+  SMTP_HOST: process.env.SMTP_HOST || '',
+  SMTP_PORT: Number(process.env.SMTP_PORT) || 465,
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  MAIL_FROM: process.env.MAIL_FROM || process.env.SMTP_USER || '',
+  MAIL_TO: process.env.MAIL_TO || '',
+  RETENTION_DAYS: Number(process.env.RETENTION_DAYS) || 1095, // 3 ans
+  RATE_LIMIT_MAX: Number(process.env.RATE_LIMIT_MAX) || 5,
+  RATE_LIMIT_WINDOW_MIN: Number(process.env.RATE_LIMIT_WINDOW_MIN) || 15,
+}
+
+// ------------------------------------------------------------
+// 2. Base SQLite : server/data/moi-plombier.db (créée au démarrage)
+// ------------------------------------------------------------
+const dataDir = path.join(__dirname, 'data')
+fs.mkdirSync(dataDir, { recursive: true })
+const db = new Database(path.join(dataDir, 'moi-plombier.db'))
+db.pragma('journal_mode = WAL')
+db.exec(`
+  CREATE TABLE IF NOT EXISTS demandes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+    nom         TEXT    NOT NULL,
+    telephone   TEXT    NOT NULL,
+    email       TEXT,
+    commune     TEXT,
+    service     TEXT,
+    message     TEXT    NOT NULL,
+    consent     INTEGER NOT NULL DEFAULT 1,
+    email_sent  INTEGER NOT NULL DEFAULT 0,
+    email_error TEXT
+  );
+`)
+const insertDemande = db.prepare(`
+  INSERT INTO demandes (nom, telephone, email, commune, service, message, consent)
+  VALUES (@nom, @telephone, @email, @commune, @service, @message, 1)
+`)
+const markEmail = db.prepare('UPDATE demandes SET email_sent = ?, email_error = ? WHERE id = ?')
+const purgeOld = db.prepare(`DELETE FROM demandes WHERE created_at < datetime('now', ?)`)
+
+function purge() {
+  const { changes } = purgeOld.run(`-${env.RETENTION_DAYS} days`)
+  if (changes) console.log(`[purge] ${changes} demande(s) de plus de ${env.RETENTION_DAYS} jours supprimée(s)`)
+}
+purge()
+setInterval(purge, 24 * 60 * 60 * 1000).unref()
+
+// ------------------------------------------------------------
+// 3. Email
+// ------------------------------------------------------------
+const mailer = env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS
+  ? nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_PORT === 465,
+      auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+    })
+  : null
+if (!mailer) console.warn('[mail] SMTP non configuré : les demandes seront enregistrées mais AUCUN email ne partira.')
+
+const oneLine = (s) => String(s || '').replace(/[\r\n]+/g, ' ').trim()
+
+async function sendNotification(d, id) {
+  if (!mailer || !env.MAIL_TO) throw new Error('SMTP ou MAIL_TO non configuré')
+  const text = [
+    `Nouvelle demande n°${id} depuis www.moi-plombier.fr`,
+    '',
+    `Nom        : ${d.nom}`,
+    `Téléphone  : ${d.telephone}`,
+    `Email      : ${d.email || '—'}`,
+    `Commune    : ${d.commune || '—'}`,
+    `Service    : ${d.service || '—'}`,
+    '',
+    'Message :',
+    d.message,
+    '',
+    `Reçue le ${new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}`,
+  ].join('\n')
+  await mailer.sendMail({
+    from: `"Site MOI PLOMBIER" <${env.MAIL_FROM}>`,
+    to: env.MAIL_TO,
+    replyTo: d.email || undefined,
+    subject: oneLine(`Nouvelle demande — ${d.service || 'Contact'} — ${d.nom}`).slice(0, 150),
+    text,
+  })
+}
+
+// ------------------------------------------------------------
+// 4. Validation et anti-spam
+// ------------------------------------------------------------
+const PHONE_RE = /^(?:\+33\s?|0033\s?|0)[1-9](?:[\s.-]?\d{2}){4}$/
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+const SERVICES = ['Plomberie urgence', 'Chauffage & chauffe-eau', 'Canalisation & débouchage', 'Salle de bain', 'Autre', '']
+
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+
+function validate(body) {
+  const d = {
+    nom: str(body.nom, 80),
+    telephone: str(body.telephone, 20),
+    email: str(body.email, 120),
+    commune: str(body.commune, 80),
+    service: str(body.service, 60),
+    message: str(body.message, 2000),
+  }
+  const errors = {}
+  if (d.nom.length < 2) errors.nom = 'Indiquez votre nom.'
+  if (!PHONE_RE.test(d.telephone)) errors.telephone = 'Numéro de téléphone invalide.'
+  if (d.email && !EMAIL_RE.test(d.email)) errors.email = 'Adresse email invalide.'
+  if (!SERVICES.includes(d.service)) d.service = 'Autre'
+  if (d.message.length < 10) errors.message = 'Message trop court.'
+  if (body.consent !== true) errors.consent = 'Consentement requis.'
+  return { d, errors }
+}
+
+function isSpam(body) {
+  if (typeof body.website === 'string' && body.website.trim() !== '') return true // honeypot rempli
+  const elapsed = Number(body.elapsed)
+  if (Number.isFinite(elapsed) && elapsed < 3000) return true // formulaire envoyé en moins de 3 s
+  const links = (String(body.message || '').match(/https?:\/\//gi) || []).length
+  return links > 2
+}
+
+/** Limite de requêtes en mémoire, par IP (aucune IP n'est enregistrée en base). */
+const hits = new Map()
+function rateLimit(req, res, next) {
+  const now = Date.now()
+  const windowMs = env.RATE_LIMIT_WINDOW_MIN * 60 * 1000
+  const key = req.ip || 'inconnue'
+  const list = (hits.get(key) || []).filter((t) => now - t < windowMs)
+  if (list.length >= env.RATE_LIMIT_MAX) {
+    res.set('Retry-After', String(Math.ceil(windowMs / 1000)))
+    return res.status(429).json({ ok: false, error: 'Trop de demandes. Réessayez plus tard ou appelez-nous.' })
+  }
+  list.push(now)
+  hits.set(key, list)
+  next()
+}
+setInterval(() => {
+  const limit = Date.now() - env.RATE_LIMIT_WINDOW_MIN * 60 * 1000
+  for (const [k, list] of hits) if (!list.some((t) => t > limit)) hits.delete(k)
+}, 10 * 60 * 1000).unref()
+
+// ------------------------------------------------------------
+// 5. Application Express
+// ------------------------------------------------------------
+const app = express()
+app.disable('x-powered-by')
+app.set('trust proxy', 1) // derrière le proxy Apache/Passenger d'o2switch
+app.use(express.json({ limit: '20kb' }))
+
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' })
+  next()
+})
+
+// cPanel peut monter l'application sur /api : on accepte les deux formes d'URL.
+app.get(['/api/health', '/health'], (req, res) => res.json({ ok: true, mail: Boolean(mailer && env.MAIL_TO) }))
+
+app.post(['/api/contact', '/contact'], rateLimit, async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {}
+
+  if (isSpam(body)) {
+    // Réponse identique à un succès pour ne pas renseigner les robots
+    return res.json({ ok: true })
+  }
+
+  const { d, errors } = validate(body)
+  if (Object.keys(errors).length) return res.status(400).json({ ok: false, errors })
+
+  let id
+  try {
+    id = insertDemande.run(d).lastInsertRowid
+  } catch (err) {
+    console.error('[db] échec enregistrement :', err.message)
+    return res.status(500).json({ ok: false, error: 'Erreur serveur.' })
+  }
+
+  try {
+    await sendNotification(d, id)
+    markEmail.run(1, null, id)
+  } catch (err) {
+    // La demande est enregistrée : on répond quand même OK, mais on trace l'échec.
+    markEmail.run(0, String(err.message).slice(0, 300), id)
+    console.error(`[mail] demande ${id} enregistrée mais email NON envoyé :`, err.message)
+  }
+
+  res.json({ ok: true })
+})
+
+app.use((req, res) => res.status(404).json({ ok: false, error: 'Introuvable' }))
+app.use((err, req, res, _next) => {
+  if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') {
+    return res.status(400).json({ ok: false, error: 'Requête invalide.' })
+  }
+  console.error(err)
+  res.status(500).json({ ok: false, error: 'Erreur serveur.' })
+})
+
+app.listen(env.PORT, () => console.log(`[moi-plombier] API prête sur le port ${env.PORT}`))
