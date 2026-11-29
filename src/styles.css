@@ -20,6 +20,8 @@
   --navy: #1E2A3F;          /* bleu marine « tenue de patrouille » */
   --navy-2: #26344D;
   --reflect: #C9CED6;       /* bande rétroréfléchissante */
+  --wa: #178C46;            /* vert WhatsApp foncé : texte blanc lisible (contraste ≈ 4,5:1) */
+  --wa-dark: #11703A;
   --anthracite: #1B1D21;
   --steel: #2A2D33;
   --offwhite: #F7F6F2;
@@ -139,8 +141,8 @@ h3 { font-size: 1.45rem; font-weight: 700; line-height: 1.1; text-transform: upp
 .btn strong { font-weight: 800; white-space: nowrap; }
 .btn--call { background: var(--red); color: var(--white); }
 .btn--call:hover { background: var(--red-dark); }
-.btn--whatsapp { background: var(--navy-2); color: var(--white); border-color: var(--reflect); }
-.btn--whatsapp:hover { background: var(--navy); border-color: var(--orange); }
+.btn--whatsapp { background: var(--wa); color: var(--white); }
+.btn--whatsapp:hover { background: var(--wa-dark); }
 .btn--ghost { background: transparent; color: currentColor; border-color: currentColor; }
 .btn--ghost:hover { background: rgba(242, 140, 40, .12); border-color: var(--orange); }
 .btn--dark { background: var(--navy); color: var(--white); }
@@ -343,7 +345,7 @@ h3 { font-size: 1.45rem; font-weight: 700; line-height: 1.1; text-transform: upp
 .contact__form { background: var(--offwhite); padding: 2rem; border-radius: var(--radius); border-top: 6px solid var(--orange); }
 
 /* Légal */
-.legal h2 { font-family: var(--font-title); font-size: 1.6rem; text-transform: uppercase; margin: 2rem 0 .5rem; }
+.legal h2 { font-family: var(--font-title); font-size: 1.6rem; line-height: 1.1; text-transform: uppercase; margin: 2rem 0 .5rem; }
 .legal p { margin: 0 0 1rem; }
 
 /* --- Formulaire --------------------------------------------- */
@@ -433,7 +435,52 @@ h3 { font-size: 1.45rem; font-weight: 700; line-height: 1.1; text-transform: upp
   .mobile-bar__btn .icon { width: 18px; height: 18px; }
   .mobile-bar__btn { display: flex; align-items: center; justify-content: center; gap: .4rem; text-decoration: none; font-family: var(--font-title); font-weight: 800; font-size: 1.0125rem; text-transform: uppercase; letter-spacing: .04em; }
   .mobile-bar__call { background: var(--red); color: var(--white); }
-  .mobile-bar__wa { background: var(--navy); color: var(--white); }
+  .mobile-bar__wa { background: var(--wa); color: var(--white); }
+}
+
+/* ---- Mobile : boîtes centrées --------------------------------- */
+@media (max-width: 860px) {
+  img, svg, video, iframe { max-width: 100%; }
+  .container { width: min(100% - 2rem, var(--container)); }
+  /* Les boîtes ont une largeur maximale et sont centrées dans la page */
+  .card, .step, .why__item, .reassurance__item, .review, .contact-card, .alert-box,
+  .hero__panel, .devis__form, .contact__form, .form-done, .faq, .checklist, .communes {
+    margin-inline: auto; max-width: 520px; width: 100%;
+  }
+  .cards, .steps, .why, .reviews, .contact__cards, .split, .contact, .devis { justify-items: center; }
+  /* Contenu des boîtes centré */
+  .card, .step, .why__item, .reassurance__item, .review, .contact-card, .form-done { text-align: center; }
+  .card { align-items: center; }
+  .card__icon, .contact-card .icon, .review__stars { margin-inline: auto; }
+  .why__item { flex-direction: column; align-items: center; gap: .6rem; }
+  .reassurance__item { flex-direction: column; align-items: center; justify-content: center; gap: .4rem; }
+  .contact-card { justify-items: center; }
+  .communes li { justify-content: center; text-align: center; }
+  .checklist li { justify-content: flex-start; }
+  .panel__list li { text-align: left; }
+  .alert-box__title { justify-content: center; text-align: center; }
+  /* Titres de section, bandeaux et boutons centrés */
+  .section-head, .cta-band__inner, .devis__intro, .page-hero .container, .hero__content { text-align: center; margin-inline: auto; }
+  .section-head .kicker, .page-hero .kicker, .hero__badge { justify-content: center; }
+  .cta-band__inner { flex-direction: column; justify-content: center; }
+  .page-hero__lead, .hero__lead, .section-head__text { margin-inline: auto; }
+  .status { justify-content: center; }
+  .hero__delay { display: block; text-align: center; }
+  .hero__delay .icon { display: inline-block; vertical-align: -3px; margin-right: .35rem; }
+  .call-buttons { justify-content: center; }
+  .crumbs { text-align: center; }
+  .faq__title, .contact__form > .h2, .contact__form > .muted { text-align: center; }
+  .legal { overflow-wrap: anywhere; }
+  .footer__grid { text-align: center; justify-items: center; }
+  .footer__list { justify-items: center; }
+  .footer__bottom-inner { justify-content: center; text-align: center; }
+  .contact-card strong, .footer__list a { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 360px) {
+  .page-hero .h1 { font-size: clamp(1.4rem, 7.4vw, 1.75rem); }
+  .communes { grid-template-columns: 1fr; }
+  .mobile-bar__btn { font-size: .95rem; }
 }
 
 @media (max-width: 600px) {
@@ -442,10 +489,16 @@ h3 { font-size: 1.45rem; font-weight: 700; line-height: 1.1; text-transform: upp
   .cards, .cards--3, .steps { grid-template-columns: 1fr; }
   .reassurance__grid { grid-template-columns: 1fr 1fr; gap: .9rem; }
   .reassurance__item { flex-direction: column; align-items: flex-start; gap: .35rem; }
-  .communes { grid-template-columns: 1fr 1fr; }
   .form__row { grid-template-columns: 1fr; }
   .footer__grid { grid-template-columns: 1fr; }
   .call-buttons .btn { width: 75%; }
+  .h1 { font-size: clamp(1.75rem, 8.5vw, 2.6rem); }
+  .h2 { font-size: clamp(1.5rem, 7vw, 2rem); }
+  .h1, .h2, h3 { overflow-wrap: break-word; } /* un mot plus large que l'écran passe à la ligne au lieu de déborder */
+  .communes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .communes li { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+  .code-404 { font-size: 5rem; }
+  .card__code { font-size: 2rem; }
   .topbar__inner { justify-content: space-between; font-size: .82rem; }
   .logo { font-size: 1.35rem; }
   .devis__form, .contact__form { padding: 1.3rem; }
