@@ -24,11 +24,11 @@ export default function Footer() {
         <div className="footer__col">
           <h2 className="footer__title">Contact</h2>
           <ul className="footer__list">
-            <li><a href={telHref()}><Icon name="phone" size={18} /> {site.phone.display}</a></li>
-            <li><a href={waHref()} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} /> WhatsApp</a></li>
-            <li><a href={mailHref()}><Icon name="mail" size={18} /> {site.email}</a></li>
+            <li><a href={telHref()}>{site.phone.display}</a></li>
+            <li><a href={waHref()} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
+            <li><a href={mailHref()}>{site.email}</a></li>
             {!isPlaceholder(site.address.street) && (
-              <li><span><Icon name="pin" size={18} /> {fullAddress()}</span></li>
+              <li><span>{fullAddress()}</span></li>
             )}
           </ul>
         </div>
@@ -50,7 +50,7 @@ export default function Footer() {
             <li><Link to="/politique-de-confidentialite">Politique de confidentialité</Link></li>
             <li><Link to="/conditions-utilisation">Conditions d’utilisation</Link></li>
             <li><Link to="/contact">Contact</Link></li>
-            <li><Link to="/espace" rel="nofollow"><Icon name="lock" size={16} /> Espace artisan</Link></li>
+            <li><Link to="/espace" rel="nofollow">Espace artisan</Link></li>
           </ul>
         </div>
       </div>
