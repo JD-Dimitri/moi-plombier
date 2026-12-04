@@ -1,7 +1,7 @@
 # www.moi-plombier.fr
 
 Site vitrine de **MOI PLOMBIER** (Christophe [NOM]). Il reprend la structure de mon-plombier.fr avec un thème « secours » jaune et rouge.
-Réalisé par **j3ds**, damourdimitri@hotmail.com.
+Réalisé par **j3ds** — [www.j3ds.fr](https://www.j3ds.fr) — contact@j3ds.fr.
 
 ## 1. Remplir les infos de l'entreprise
 
