@@ -242,6 +242,6 @@ export const faq = [
   },
   {
     q: 'Où intervenez-vous ?',
-    get a() { return `Dans tout le ${site.zone.label}. Consultez la page Zones d’intervention, ou appelez si votre commune n’y figure pas.` },
+    get a() { return `En ${site.zone.coverage}. Appelez : nous vous dirons tout de suite si nous pouvons intervenir dans votre commune.` },
   },
 ]

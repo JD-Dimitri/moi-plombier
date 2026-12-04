@@ -136,7 +136,8 @@ const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
 function validate(body) {
   const d = {
-    nom: str(body.nom, 80),
+    nom: str(body.nom, 60),
+    prenom: str(body.prenom, 60),
     telephone: str(body.telephone, 20),
     email: str(body.email, 120),
     commune: str(body.commune, 80),
@@ -145,6 +146,10 @@ function validate(body) {
   }
   const errors = {}
   if (d.nom.length < 2) errors.nom = 'Indiquez votre nom.'
+  if (d.prenom.length < 2) errors.prenom = 'Indiquez votre prénom.'
+  // Une seule colonne « nom » en base : on enregistre « Prénom Nom »
+  d.nom = `${d.prenom} ${d.nom}`.trim().slice(0, 121)
+  delete d.prenom
   if (!PHONE_RE.test(d.telephone)) errors.telephone = 'Numéro de téléphone invalide.'
   if (d.email && !EMAIL_RE.test(d.email)) errors.email = 'Adresse email invalide.'
   if (!SERVICES.includes(d.service)) d.service = 'Autre'

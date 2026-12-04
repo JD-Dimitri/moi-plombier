@@ -32,6 +32,8 @@ export const site = {
   siret: '[À FOURNIR]',
   vat: '[À FOURNIR]', // n° de TVA intracommunautaire, ou « TVA non applicable, art. 293 B du CGI »
   rcsOrRm: '[À FOURNIR : RCS ou Répertoire des Métiers + ville]',
+  ape: '[À FOURNIR : code APE, ex. 4322A — Travaux d’installation d’eau et de gaz en tous locaux]',
+  activity: 'Travaux d’installation, d’entretien et de dépannage en plomberie, chauffage, sanitaires et équipements liés.',
   // Obligatoire pour un artisan qui travaille pour des particuliers (art. L612-1 Code de la consommation)
   mediator: {
     name: '[À FOURNIR : médiateur de la consommation]',
@@ -72,6 +74,9 @@ export const site = {
     name: 'Val d’Oise',
     code: '95',
     label: 'Val d’Oise (95)',
+    // Couverture affichée sur la page Zones (sans liste de communes)
+    coverage: 'Île-de-France, dont le Val d’Oise',
+    region: 'Île-de-France',
   },
 
   // --- Activité -----------------------------------------------

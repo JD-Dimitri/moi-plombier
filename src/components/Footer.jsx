@@ -3,6 +3,7 @@ import { services } from '../data/content.js'
 import { Link } from '../router.jsx'
 import Icon from './Icon.jsx'
 import Logo from './Logo.jsx'
+import Brand from './Brand.jsx'
 
 export default function Footer() {
   const year = new Date().getFullYear()
@@ -56,7 +57,7 @@ export default function Footer() {
 
       <div className="footer__bottom">
         <div className="container footer__bottom-inner">
-          <span>© {year} {site.brand}{!isPlaceholder(site.legalName) ? ` — ${site.legalName}` : ''}</span>
+          <span>© {year} <Brand />{!isPlaceholder(site.legalName) ? ` — ${site.legalName}` : ''}</span>
           <span>Site réalisé par <a href={`mailto:${site.developer.email}`}>{site.developer.name}</a></span>
         </div>
       </div>

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { site, telHref } from '../config/site.js'
 import { services } from '../data/content.js'
 import { Link, useRouter } from '../router.jsx'
 import Icon from './Icon.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 import Logo from './Logo.jsx'
 
 export function TopBar() {
@@ -29,6 +31,7 @@ export default function Header() {
   const [open, setOpen] = useState(false)
   const [subOpen, setSubOpen] = useState(false)
   const subRef = useRef(null)
+  const toggleMenu = () => setOpen(!open)
 
   // Ferme les menus à chaque changement de page
   useEffect(() => { setOpen(false); setSubOpen(false) }, [path])
@@ -41,6 +44,12 @@ export default function Header() {
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey) }
   }, [])
+
+  // Menu mobile ouvert : on bloque le défilement de la page sous le voile
+  useEffect(() => {
+    document.body.classList.toggle('menu-open', open)
+    return () => document.body.classList.remove('menu-open')
+  }, [open])
 
   const inServices = path.startsWith('/services')
 
@@ -78,6 +87,7 @@ export default function Header() {
 
           <Link to="/zones" className="nav__link">Zones</Link>
           <Link to="/contact" className="nav__link">Contact</Link>
+          <ThemeToggle />
         </nav>
 
         <a className="btn btn--call btn--sm header__call" href={telHref()}>
@@ -89,12 +99,17 @@ export default function Header() {
           className="burger"
           aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'}
           aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
+          onClick={toggleMenu}
         >
           <Icon name={open ? 'close' : 'menu'} size={26} />
         </button>
       </div>
       <div className="hazard hazard--thin" aria-hidden="true" />
+      {/* Voile opaque sous le menu mobile : masque la page, un clic referme */}
+      {createPortal(
+        <div className={`nav-backdrop ${open ? 'is-visible' : ''}`} aria-hidden="true" onClick={() => setOpen(false)} />,
+        document.body,
+      )}
     </header>
   )
 }

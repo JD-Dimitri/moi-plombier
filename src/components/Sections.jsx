@@ -1,6 +1,6 @@
 /** Blocs réutilisables des pages (accueil, services, zones). */
 import { site, delayText } from '../config/site.js'
-import { services, steps, reassurance, whyUs, communes } from '../data/content.js'
+import { services, steps, reassurance, whyUs } from '../data/content.js'
 import { Link } from '../router.jsx'
 import Icon from './Icon.jsx'
 import CallButtons from './CallButtons.jsx'
@@ -80,19 +80,21 @@ export function WhyUs() {
   )
 }
 
-export function ZonesPreview({ limit = 12 }) {
+/** Zone d'intervention : région + département, sans liste de communes. */
+export function ZonesPreview({ link = true }) {
   return (
     <>
-      <ul className="communes">
-        {communes.slice(0, limit).map((c) => (
-          <li key={c}><Icon name="pin" size={16} /> {c}</li>
-        ))}
+      <ul className="zones-area">
+        <li><Icon name="pin" size={18} /> {site.zone.region}</li>
+        <li><Icon name="pin" size={18} /> dont le {site.zone.label}</li>
       </ul>
-      <p className="center">
-        <Link to="/zones" className="btn btn--dark">
-          Toutes les communes du {site.zone.label} <Icon name="arrow" size={18} />
-        </Link>
-      </p>
+      {link && (
+        <p className="center">
+          <Link to="/zones" className="btn btn--dark">
+            Voir les zones d’intervention <Icon name="arrow" size={18} />
+          </Link>
+        </p>
+      )}
     </>
   )
 }

@@ -5,6 +5,9 @@ import App from './App.jsx'
 import { missingFields } from './config/site.js'
 import { applyOverrides, readInlineOverrides } from './config/overrides.js'
 import './styles.css'
+import { initTheme } from './config/theme.js'
+
+initTheme()
 
 if (import.meta.env.DEV) {
   const missing = missingFields()

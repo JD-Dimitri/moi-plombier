@@ -3,7 +3,7 @@
  * à partir de site.js et content.js. Utilisé par vite.config.js (Node), pas par le navigateur.
  */
 import { site, isPlaceholder, fullAddress } from './site.js'
-import { services, communes, siteKeywords } from '../data/content.js'
+import { services, siteKeywords } from '../data/content.js'
 
 const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -32,7 +32,7 @@ export function buildJsonLd() {
     url: site.url,
     email: site.email,
     image: `${site.url}/og-image.jpg`,
-    logo: `${site.url}/favicon.svg`,
+    logo: `${site.url}/logo-mp-512.png`,
     description: homeDescription,
     slogan: site.promise,
     openingHoursSpecification: [{
@@ -42,8 +42,8 @@ export function buildJsonLd() {
       closes: '23:59',
     }],
     areaServed: [
+      { '@type': 'AdministrativeArea', name: site.zone.region },
       { '@type': 'AdministrativeArea', name: site.zone.label },
-      ...communes.map((c) => ({ '@type': 'City', name: c })),
     ],
     hasOfferCatalog: {
       '@type': 'OfferCatalog',
