@@ -108,10 +108,12 @@ export const site = {
   },
   developer: {
     name: 'j3ds',
+    company: 'J3DS Digital Solutions',
+    url: 'https://www.j3ds.fr',
     email: 'damourdimitri@hotmail.com',
   },
 
-  lastLegalUpdate: '29/11/2026',
+  lastLegalUpdate: '04/12/2026',
 }
 
 // ------------------------------------------------------------

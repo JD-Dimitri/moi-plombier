@@ -53,8 +53,11 @@ export function MentionsLegales() {
         {site.hosting.name} — {site.hosting.address} — Tél. {site.hosting.phone} — <a href={site.hosting.url} target="_blank" rel="noopener noreferrer">{site.hosting.url.replace('https://', '')}</a>
       </p>
 
-      <h2>Conception et développement</h2>
-      <p>{site.developer.name} — <a href={`mailto:${site.developer.email}`}>{site.developer.email}</a></p>
+      <h2>Conception, développement et maintenance</h2>
+      <p>
+        Site conçu, développé et maintenu par <strong>{site.developer.name}</strong> ({site.developer.company})<br />
+        Site : <a href={site.developer.url} target="_blank" rel="noopener">{site.developer.url.replace('https://', '')}</a> — Email : <a href={`mailto:${site.developer.email}`}>{site.developer.email}</a>
+      </p>
 
       <h2>Propriété intellectuelle</h2>
       <p>
@@ -89,8 +92,14 @@ export function Confidentialite() {
 
       <h2>Destinataires</h2>
       <p>
-        Les données sont destinées à {site.owner.firstName}, seul destinataire. Elles sont hébergées en France chez {site.hosting.name}.
+        Les données sont destinées à {site.owner.firstName}, seul destinataire commercial. Elles sont hébergées en France chez {site.hosting.name}.
         Elles ne sont ni vendues, ni cédées, ni utilisées à des fins publicitaires.
+      </p>
+      <p>
+        <strong>Prestataire technique :</strong> {site.developer.name} ({site.developer.company},{' '}
+        <a href={site.developer.url} target="_blank" rel="noopener">{site.developer.url.replace('https://', '')}</a>), qui a réalisé le site et en assure
+        la maintenance, peut accéder aux données de façon ponctuelle, uniquement pour les besoins de ces opérations techniques et sans
+        les utiliser pour son propre compte (sous-traitant au sens de l’article 28 du RGPD).
       </p>
 
       <h2>Durée de conservation</h2>
@@ -104,7 +113,11 @@ export function Confidentialite() {
       </p>
 
       <h2>Sécurité</h2>
-      <p>Le site est servi en HTTPS. Les demandes sont stockées sur un serveur non accessible publiquement.</p>
+      <p>
+        Le site est servi en HTTPS. Les demandes sont stockées sur un serveur non accessible publiquement. Les mesures techniques de
+        sécurité (chiffrement des mots de passe, protection contre les envois abusifs, sauvegardes) sont mises en place et suivies par{' '}
+        {site.developer.name}, prestataire technique du site.
+      </p>
     </LegalLayout>
   )
 }
@@ -132,6 +145,13 @@ export function Conditions() {
 
       <h2>Propriété intellectuelle</h2>
       <p>Les contenus du site sont protégés. Toute reproduction, totale ou partielle, sans autorisation écrite est interdite.</p>
+
+      <h2>Réalisation du site</h2>
+      <p>
+        Le site a été conçu et développé par {site.developer.name} ({site.developer.company}) —{' '}
+        <a href={site.developer.url} target="_blank" rel="noopener">{site.developer.url.replace('https://', '')}</a>. Pour signaler un
+        problème technique sur le site : <a href={`mailto:${site.developer.email}`}>{site.developer.email}</a>.
+      </p>
 
       <h2>Droit applicable</h2>
       <p>Les présentes conditions sont soumises au droit français.</p>

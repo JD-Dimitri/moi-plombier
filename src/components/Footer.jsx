@@ -58,7 +58,7 @@ export default function Footer() {
       <div className="footer__bottom">
         <div className="container footer__bottom-inner">
           <span>© {year} <Brand />{!isPlaceholder(site.legalName) ? ` — ${site.legalName}` : ''}</span>
-          <span>Site réalisé par <a href={`mailto:${site.developer.email}`}>{site.developer.name}</a></span>
+          <span>Site réalisé par <a href={site.developer.url} target="_blank" rel="noopener" title={`${site.developer.company} — développement de sites web`}>{site.developer.name}</a></span>
         </div>
       </div>
     </footer>
