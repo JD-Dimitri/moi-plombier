@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const files = ['src/config/site.js', 'src/config/head.js', 'src/config/overrides.js', 'src/data/content.js']
+const files = ['src/config/site.js', 'src/config/head.js', 'src/config/overrides.js', 'src/data/content.js', 'src/lib/codes.js', 'src/lib/captcha.js']
 for (const f of files) {
   const dest = path.join(root, 'server/shared', f.replace(/^src\//, ''))
   fs.mkdirSync(path.dirname(dest), { recursive: true })

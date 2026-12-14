@@ -46,6 +46,12 @@ const env = {
   INDEX_HTML_PATH: process.env.INDEX_HTML_PATH || '',  // ex. /home/xxx/public_html/index.html
   SITE_ORIGIN: process.env.SITE_ORIGIN || 'https://www.moi-plombier.fr',
   COOKIE_SECURE: process.env.COOKIE_SECURE !== 'false', // false seulement en local (http)
+  // Double authentification par SMS (facultatif) : fournisseur Brevo
+  SMS_PROVIDER: process.env.SMS_PROVIDER || '',          // 'brevo' | 'console' (dév.) | vide = pas de SMS
+  BREVO_API_KEY: process.env.BREVO_API_KEY || '',
+  SMS_SENDER: (process.env.SMS_SENDER || 'MOIPLOMBIER').slice(0, 11), // 11 caractères max
+  CAPTCHA_SECRET: process.env.CAPTCHA_SECRET || '',      // clé de signature des CAPTCHA (sinon aléatoire au démarrage)
+  DEV_PRINT_CODES: process.env.DEV_PRINT_CODES === 'true', // DÉV. SEULEMENT : codes affichés dans la console si pas de SMTP
 }
 
 // ------------------------------------------------------------
@@ -235,11 +241,36 @@ app.post(['/api/contact', '/contact'], rateLimit, async (req, res) => {
 
 // Espace connecté : comptes (ARTISAN / SUPER_ADMIN), demandes, réponses, contenus
 const sendMail = async ({ to, subject, text }) => {
+  if (!mailer && env.DEV_PRINT_CODES && process.env.NODE_ENV !== 'production') {
+    console.log(`\n[DÉV] email pour ${to} — ${subject}\n${text}\n`)
+    return
+  }
   if (!mailer) throw new Error('SMTP non configuré')
   // Les réponses du client arrivent dans la boîte de l'artisan
   await mailer.sendMail({ from: `"MOI PLOMBIER" <${env.MAIL_FROM}>`, replyTo: env.MAIL_TO || env.MAIL_FROM, to, subject, text })
 }
-const auth = createAuthService({ db, sendMail, adminEmail: env.ADMIN_EMAIL, superAdminEmail: env.SUPER_ADMIN_EMAIL })
+// SMS (double authentification et mot de passe oublié) — Brevo, API transactionnelle.
+// Sans STOP dans le texte : le SMS reste « transactionnel » (envoyé à toute heure).
+function createSmsSender() {
+  if (env.SMS_PROVIDER === 'brevo' && env.BREVO_API_KEY) {
+    return async ({ to, text }) => {
+      const res = await fetch('https://api.brevo.com/v3/transactionalSMS/send', {
+        method: 'POST',
+        headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ sender: env.SMS_SENDER, recipient: to.replace(/^\+/, ''), content: text }),
+        signal: AbortSignal.timeout(10000),
+      })
+      if (!res.ok) throw new Error(`Brevo SMS ${res.status} : ${(await res.text()).slice(0, 200)}`)
+    }
+  }
+  if (env.SMS_PROVIDER === 'console' && process.env.NODE_ENV !== 'production') {
+    return async ({ to, text }) => console.log(`\n[DÉV] SMS pour ${to} : ${text}\n`)
+  }
+  if (env.SMS_PROVIDER) console.warn(`[sms] SMS_PROVIDER=${env.SMS_PROVIDER} incomplet : SMS désactivés, codes envoyés par email.`)
+  return null
+}
+const sendSms = createSmsSender()
+const auth = createAuthService({ db, sendMail, sendSms, adminEmail: env.ADMIN_EMAIL, superAdminEmail: env.SUPER_ADMIN_EMAIL, captchaSecret: env.CAPTCHA_SECRET })
 setInterval(() => auth.purge(), 60 * 60 * 1000).unref()
 const gates = mountAuthRoutes(app, { auth, cookieSecure: env.COOKIE_SECURE, allowedOrigin: env.SITE_ORIGIN })
 const admin = createAdminService({ db, sendMail, indexHtmlPath: env.INDEX_HTML_PATH })

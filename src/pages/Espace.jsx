@@ -2,12 +2,13 @@
  * Espace artisan (privé) : connexion, mot de passe oublié, tableau de bord.
  * Ces pages ne sont pas indexées (noindex + robots.txt) et absentes du sitemap.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { site } from '../config/site.js'
 import { Link, useRouter } from '../router.jsx'
 import Seo from '../components/Seo.jsx'
 import Icon from '../components/Icon.jsx'
 import { PasswordField, PasswordRules } from '../components/PasswordField.jsx'
+import Captcha from '../components/Captcha.jsx'
 import { api, formatCode, passwordChecks } from '../lib/api.js'
 import { ContentEditor, Accounts } from './EspaceAdmin.jsx'
 
@@ -32,8 +33,47 @@ const Alert = ({ kind = 'error', children }) => (
   </p>
 )
 
+/** Champ « code de vérification » : 16 caractères, casse conservée, tirets ajoutés seuls. */
+function CodeInput({ id, label = 'Code de vérification', value, onChange, error }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="code-input"
+        inputMode="text"
+        autoComplete="one-time-code"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck="false"
+        placeholder="XE53-K2eE-X5xc-Cbe8"
+        maxLength={19}
+        value={value}
+        onChange={(e) => onChange(formatCode(e.target.value))}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={`${id}-hint`}
+      />
+      <span className="field__hint" id={`${id}-hint`}>16 caractères. Respectez les majuscules et les minuscules.</span>
+      {error && <span className="field__error">{error}</span>}
+    </div>
+  )
+}
+
+const ForgotBox = () => (
+  <div className="forgot-box">
+    <Icon name="lock" size={20} />
+    <div>
+      <strong>Mot de passe oublié ?</strong>
+      <span>Recevez un code de vérification par SMS ou email et choisissez un nouveau mot de passe.</span>
+      <Link to="/espace/mot-de-passe-oublie" className="btn btn--ghost btn--sm">Réinitialiser mon mot de passe</Link>
+    </div>
+  </div>
+)
+
 // ------------------------------------------------------------------
 // 1. Connexion  /espace
+//    Étape 1 : email + mot de passe (+ « Êtes-vous un humain ? » dès le 3e échec)
+//    Étape 2 : code reçu par email et/ou SMS (double authentification)
 // ------------------------------------------------------------------
 export function Login() {
   const { navigate } = useRouter()
@@ -41,37 +81,101 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [needCaptcha, setNeedCaptcha] = useState(false)
+  const [showForgot, setShowForgot] = useState(false)
+  const [captcha, setCaptcha] = useState(null)
+  const captchaRef = useRef(null)
+  // Étape 2
+  const [challenge, setChallenge] = useState(null) // { id, sentTo, minutes }
+  const [code, setCode] = useState('')
+  const [info, setInfo] = useState('')
 
   // Déjà connecté ? → tableau de bord
   useEffect(() => { api('/auth/me').then((r) => r.ok && navigate('/espace/tableau-de-bord')).catch(() => {}) }, [navigate])
 
-  async function submit(e) {
+  async function submitPassword(e) {
     e.preventDefault()
     setError('')
     if (!email.trim() || !password) return setError('Renseignez votre email et votre mot de passe.')
+    if (needCaptcha && !captcha) return setError('Sélectionnez les trois formes demandées.')
     setBusy(true)
     try {
-      const r = await api('/auth/login', { email: email.trim(), password })
-      if (r.ok) return navigate('/espace/tableau-de-bord')
+      const r = await api('/auth/login', { email: email.trim(), password, captcha: needCaptcha ? captcha : undefined })
+      if (r.ok && r.step === '2fa') {
+        setChallenge({ id: r.challenge, sentTo: r.sentTo || [], minutes: r.minutes || 10 })
+        setCode(''); setInfo(''); return
+      }
       setError(r.error || 'Connexion impossible.')
+      if (r.forgotSuggested) setShowForgot(true)
+      if (r.captchaRequired) { setNeedCaptcha(true); captchaRef.current?.reload() } // un défi = un essai
     } catch {
       setError('Serveur injoignable. Réessayez dans un instant.')
     } finally { setBusy(false) }
   }
 
+  async function submitCode(e) {
+    e.preventDefault()
+    setError('')
+    if (code.replace(/-/g, '').length !== 16) return setError('Le code comporte 16 caractères.')
+    setBusy(true)
+    try {
+      const r = await api('/auth/2fa', { challenge: challenge.id, code })
+      if (r.ok) return navigate('/espace/tableau-de-bord')
+      setError(r.error || 'Code incorrect.')
+      if (/Reconnectez-vous/.test(r.error || '')) { setChallenge(null); setPassword(''); setCode('') }
+    } catch { setError('Serveur injoignable.') } finally { setBusy(false) }
+  }
+
+  async function resend() {
+    setError(''); setInfo('')
+    setBusy(true)
+    try {
+      const r = await api('/auth/2fa/resend', { challenge: challenge.id })
+      if (r.ok) { setChallenge((c) => ({ ...c, sentTo: r.sentTo || c.sentTo })); setCode(''); setInfo('Nouveau code envoyé. L’ancien ne fonctionne plus.') }
+      else setError(r.error || 'Envoi impossible.')
+    } catch { setError('Serveur injoignable.') } finally { setBusy(false) }
+  }
+
+  if (challenge) {
+    return (
+      <EspaceLayout title="Code de vérification">
+        <form className="form" onSubmit={submitCode} noValidate>
+          <div className="twofa__intro">
+            <Icon name="shield" size={28} />
+            <p>
+              Double authentification : un code vient d’être envoyé à <strong>{challenge.sentTo.join(' et ')}</strong>.
+              Il est valable {challenge.minutes} minutes.
+            </p>
+          </div>
+          <CodeInput id="l-code" value={code} onChange={setCode} />
+          {info && <Alert kind="ok">{info}</Alert>}
+          {error && <Alert>{error}</Alert>}
+          <button className="btn btn--dark btn--block" type="submit" disabled={busy}>{busy ? 'Vérification…' : 'Valider le code'}</button>
+          <p className="espace__links">
+            <button type="button" className="linklike" onClick={resend} disabled={busy}>Renvoyer un code</button>
+            <button type="button" className="linklike" onClick={() => { setChallenge(null); setPassword(''); setError('') }}>← Revenir à la connexion</button>
+          </p>
+        </form>
+      </EspaceLayout>
+    )
+  }
+
   return (
     <EspaceLayout title="Connexion">
-      <form className="form" onSubmit={submit} noValidate>
+      <form className="form" onSubmit={submitPassword} noValidate>
         <div className="field">
           <label htmlFor="l-email">Email</label>
           <input id="l-email" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <PasswordField label="Mot de passe" value={password} onChange={setPassword} autoComplete="current-password" name="password" />
+        {needCaptcha && <Captcha ref={captchaRef} onChange={setCaptcha} />}
         {error && <Alert>{error}</Alert>}
+        {showForgot && <ForgotBox />}
         <button className="btn btn--dark btn--block" type="submit" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
         <p className="espace__links">
-          <Link to="/espace/mot-de-passe-oublie">Mot de passe oublié ?</Link>
-          <span className="muted">Premier accès : utilisez aussi ce lien pour définir votre mot de passe.</span>
+          {!showForgot && <Link to="/espace/mot-de-passe-oublie">Mot de passe oublié ?</Link>}
+          <span className="muted">Premier accès : utilisez « Mot de passe oublié » pour définir votre mot de passe.</span>
+          <span className="muted espace__2fa-note"><Icon name="shield" size={14} /> Connexion protégée par un code envoyé par email ou SMS.</span>
         </p>
       </form>
     </EspaceLayout>
@@ -80,12 +184,14 @@ export function Login() {
 
 // ------------------------------------------------------------------
 // 2. Mot de passe oublié  /espace/mot-de-passe-oublie
-//    Étape 1 : email → envoi du code    Étape 2 : code + mot de passe + confirmation
+//    Étape 1 : email + canal (SMS / email) → code   Étape 2 : code + mot de passe + confirmation
+//    Fin : « Mot de passe validé » → se reconnecter
 // ------------------------------------------------------------------
 export function Forgot() {
   const { navigate } = useRouter()
   const [step, setStep] = useState(1)
   const [email, setEmail] = useState('')
+  const [channel, setChannel] = useState('email')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -100,7 +206,7 @@ export function Forgot() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setErrors({ email: 'Adresse email invalide.' })
     setBusy(true)
     try {
-      const r = await api('/auth/forgot', { email: email.trim() })
+      const r = await api('/auth/forgot', { email: email.trim(), channel })
       if (!r.ok) return setErrors({ global: r.error || 'Envoi impossible.' })
       setInfo(r.message || 'Si un compte correspond à cette adresse, un code vient d’être envoyé.')
       setStep(2)
@@ -125,25 +231,41 @@ export function Forgot() {
 
   if (done) {
     return (
-      <EspaceLayout title="Mot de passe enregistré">
-        <Alert kind="ok">Votre mot de passe est défini. Vous pouvez vous connecter.</Alert>
-        <button className="btn btn--dark btn--block" type="button" onClick={() => navigate('/espace')}>Se connecter</button>
+      <EspaceLayout title="Mot de passe validé">
+        <div className="validated" role="status">
+          <span className="validated__icon"><Icon name="check" size={34} /></span>
+          <p><strong>Votre nouveau mot de passe est enregistré.</strong></p>
+          <p className="muted">Par sécurité, vous avez été déconnecté de tous vos appareils. Reconnectez-vous avec votre nouveau mot de passe : un code de vérification vous sera envoyé.</p>
+        </div>
+        <button className="btn btn--dark btn--block" type="button" onClick={() => navigate('/espace')}>Vous reconnecter</button>
       </EspaceLayout>
     )
   }
 
   return (
-    <EspaceLayout title={step === 1 ? 'Mot de passe oublié' : 'Définir le mot de passe'}>
+    <EspaceLayout title={step === 1 ? 'Mot de passe oublié' : 'Nouveau mot de passe'}>
       {step === 1 ? (
         <form className="form" onSubmit={sendCode} noValidate>
-          <p className="muted">Indiquez l’email de votre compte : vous recevrez un code à 16 caractères pour définir un nouveau mot de passe.</p>
+          <p className="muted">Indiquez l’email de votre compte : vous recevrez un code de vérification à 16 caractères pour choisir un nouveau mot de passe.</p>
           <div className="field">
-            <label htmlFor="f-mail">Email</label>
+            <label htmlFor="f-mail">Email du compte</label>
             <input id="f-mail" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={errors.email ? 'true' : undefined} />
             {errors.email && <span className="field__error">{errors.email}</span>}
           </div>
+          <fieldset className="choice">
+            <legend>Recevoir le code par</legend>
+            <label className={`choice__item ${channel === 'email' ? 'is-on' : ''}`}>
+              <input type="radio" name="channel" value="email" checked={channel === 'email'} onChange={() => setChannel('email')} />
+              <Icon name="mail" size={18} /> Email
+            </label>
+            <label className={`choice__item ${channel === 'sms' ? 'is-on' : ''}`}>
+              <input type="radio" name="channel" value="sms" checked={channel === 'sms'} onChange={() => setChannel('sms')} />
+              <Icon name="phone" size={18} /> SMS
+            </label>
+          </fieldset>
+          {channel === 'sms' && <p className="field__hint">Par SMS si un numéro de mobile est enregistré sur votre compte, sinon par email.</p>}
           {errors.global && <Alert>{errors.global}</Alert>}
-          <button className="btn btn--dark btn--block" type="submit" disabled={busy}>{busy ? 'Envoi…' : 'Recevoir un code'}</button>
+          <button className="btn btn--dark btn--block" type="submit" disabled={busy}>{busy ? 'Envoi…' : 'Recevoir le code'}</button>
           <p className="espace__links">
             <button type="button" className="linklike" onClick={() => { if (email.trim()) { setStep(2); setInfo('') } else setErrors({ email: 'Indiquez d’abord votre email.' }) }}>J’ai déjà un code</button>
             <Link to="/espace">← Retour à la connexion</Link>
@@ -152,31 +274,15 @@ export function Forgot() {
       ) : (
         <form className="form" onSubmit={reset} noValidate>
           {info && <Alert kind="ok">{info} Il est valable 15 minutes. Pensez à vérifier vos spams.</Alert>}
-          <div className="field">
-            <label htmlFor="f-code">Code alphanumérique</label>
-            <input
-              id="f-code"
-              className="code-input"
-              inputMode="text"
-              autoComplete="one-time-code"
-              autoCapitalize="characters"
-              spellCheck="false"
-              placeholder="XXXX-XXXX-XXXX-XXXX"
-              maxLength={19}
-              value={code}
-              onChange={(e) => setCode(formatCode(e.target.value))}
-              aria-invalid={errors.code ? 'true' : undefined}
-            />
-            {errors.code && <span className="field__error">{errors.code}</span>}
-          </div>
+          <CodeInput id="f-code" label="Code alphanumérique reçu" value={code} onChange={setCode} error={errors.code} />
           <PasswordField label="Mot de passe" value={password} onChange={setPassword} autoComplete="new-password" error={errors.password} name="new-password" />
           <PasswordField label="Confirmer le mot de passe" value={confirm} onChange={setConfirm} autoComplete="new-password" error={errors.confirm} name="confirm-password" />
           <PasswordRules password={password} confirm={confirm} />
           {errors.global && <Alert>{errors.global}</Alert>}
-          <button className="btn btn--dark btn--block" type="submit" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer le mot de passe'}</button>
+          <button className="btn btn--dark btn--block" type="submit" disabled={busy}>{busy ? 'Enregistrement…' : 'Valider le mot de passe'}</button>
           <p className="espace__links">
             <button type="button" className="linklike" onClick={sendCode} disabled={busy}>Renvoyer un code à {email}</button>
-            <button type="button" className="linklike" onClick={() => { setStep(1); setErrors({}) }}>Changer d’adresse</button>
+            <button type="button" className="linklike" onClick={() => { setStep(1); setErrors({}) }}>Changer d’adresse ou de canal</button>
           </p>
         </form>
       )}
@@ -230,6 +336,65 @@ function ChangePassword({ open: initiallyOpen = false }) {
           <button className="btn btn--dark btn--block" type="submit" disabled={busy}>{busy ? 'Enregistrement…' : 'Modifier le mot de passe'}</button>
         </form>
       )}
+    </div>
+  )
+}
+
+/** Réglages de la double authentification : mobile + canal de réception des codes. */
+function TwoFactorSettings({ user, smsAvailable, onSaved }) {
+  const [current, setCurrent] = useState('')
+  const [phone, setPhone] = useState('')
+  const [channel, setChannel] = useState(user.twofaChannel || 'email')
+  const [errors, setErrors] = useState({})
+  const [ok, setOk] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e) {
+    e.preventDefault()
+    setOk(false)
+    const errs = {}
+    if (!current) errs.current = 'Indiquez votre mot de passe actuel.'
+    if (channel !== 'email' && !phone.trim()) errs.phone = 'Indiquez votre numéro de mobile.'
+    setErrors(errs)
+    if (Object.keys(errs).length) return
+    setBusy(true)
+    try {
+      const r = await api('/auth/2fa-settings', { current, phone, channel })
+      if (r.ok) { setOk(true); setCurrent(''); setPhone(''); onSaved?.(r.user); return }
+      setErrors(r.errors || { global: r.error || 'Échec.' })
+    } catch { setErrors({ global: 'Serveur injoignable.' }) } finally { setBusy(false) }
+  }
+
+  const options = [['email', 'mail', 'Email'], ['sms', 'phone', 'SMS'], ['both', 'shield', 'Email + SMS']]
+  return (
+    <div className="espace__panel twofa-settings">
+      <h2 className="espace__panel-title"><Icon name="shield" size={18} /> Double authentification</h2>
+      <p className="muted">
+        À chaque connexion, un code à 16 caractères est envoyé à : <strong>{user.twofaChannel === 'email' ? user.email : user.twofaChannel === 'sms' ? user.phoneMasked : `${user.email} et ${user.phoneMasked}`}</strong>.
+        {user.phoneMasked ? ` Mobile enregistré : ${user.phoneMasked}.` : ' Aucun mobile enregistré.'}
+      </p>
+      {!smsAvailable && <p className="field__hint">L’envoi de SMS n’est pas encore activé sur le serveur : les codes partent par email en attendant.</p>}
+      <form className="form" onSubmit={submit} noValidate>
+        <fieldset className="choice">
+          <legend>Recevoir mes codes par</legend>
+          {options.map(([k, icon, label]) => (
+            <label key={k} className={`choice__item ${channel === k ? 'is-on' : ''}`}>
+              <input type="radio" name="twofa" value={k} checked={channel === k} onChange={() => setChannel(k)} />
+              <Icon name={icon} size={18} /> {label}
+            </label>
+          ))}
+          {errors.channel && <span className="field__error">{errors.channel}</span>}
+        </fieldset>
+        <div className="field">
+          <label htmlFor="tf-phone">Numéro de mobile {channel === 'email' ? '(facultatif, laisser vide pour le retirer)' : ''}</label>
+          <input id="tf-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder={user.phoneMasked || '06 12 34 56 78'} value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={errors.phone ? 'true' : undefined} />
+          {errors.phone && <span className="field__error">{errors.phone}</span>}
+        </div>
+        <PasswordField label="Mot de passe actuel (pour confirmer)" value={current} onChange={setCurrent} autoComplete="current-password" error={errors.current} name="tf-current" />
+        {errors.global && <Alert>{errors.global}</Alert>}
+        {ok && <Alert kind="ok">Réglages enregistrés. Ils s’appliquent dès la prochaine connexion.</Alert>}
+        <button className="btn btn--dark btn--block" type="submit" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+      </form>
     </div>
   )
 }
@@ -365,11 +530,12 @@ export function Dashboard() {
   const { navigate } = useRouter()
   const [user, setUser] = useState(null)
   const [tab, setTab] = useState('demandes')
+  const [smsAvailable, setSmsAvailable] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     api('/auth/me')
-      .then((r) => { if (!r.ok) return navigate('/espace'); setUser(r.user) })
+      .then((r) => { if (!r.ok) return navigate('/espace'); setUser(r.user); setSmsAvailable(Boolean(r.smsAvailable)) })
       .catch(() => setError('Serveur injoignable.'))
   }, [navigate])
 
@@ -401,7 +567,12 @@ export function Dashboard() {
       {tab === 'demandes' && <Demandes />}
       {tab === 'contenus' && isSuper && <ContentEditor />}
       {tab === 'comptes' && isSuper && <Accounts />}
-      {tab === 'securite' && <ChangePassword open />}
+      {tab === 'securite' && (
+        <>
+          <ChangePassword open />
+          <TwoFactorSettings user={user} smsAvailable={smsAvailable} onSaved={(u) => setUser((prev) => ({ ...prev, ...u }))} />
+        </>
+      )}
     </EspaceLayout>
   )
 }

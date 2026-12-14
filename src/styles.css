@@ -989,3 +989,42 @@ html[data-theme='light'] .footer__list li::marker { color: var(--gold-text, var(
   .footer__list { justify-items: initial; }
   .footer__col .status { justify-content: flex-start; }
 }
+
+/* ---- Espace : CAPTCHA « Êtes-vous un humain ? » ----------------------- */
+.captcha { border: 1px solid var(--line, #E4E2DA); border-radius: var(--radius-sm, 8px); padding: .9rem; margin: 0; display: grid; gap: .6rem; min-width: 0; background: #fff; }
+.captcha__title { display: inline-flex; align-items: center; gap: .4rem; font-weight: 800; padding: 0 .3rem; color: var(--navy, #1E2A3F); }
+.captcha__prompt { margin: 0; padding: .7rem .9rem; border-radius: 6px; background: #0E7C86; color: #fff; font-weight: 700; font-size: 1.02rem; }
+.captcha__board { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin-inline: auto; border-radius: 6px; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.captcha__img { display: block; width: 100%; height: 100%; }
+.captcha__cell { position: absolute; width: 33.333%; height: 33.333%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.captcha__cell:hover { background: rgba(255, 255, 255, .12); }
+.captcha__cell:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+.captcha__cell.is-picked::after { content: ''; position: absolute; inset: 14%; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); }
+.captcha__mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #1B1D21; color: #fff; border: 2px solid #fff; }
+.captcha__foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .88rem; }
+.captcha__alt { margin: 0; font-size: .85rem; }
+
+/* ---- Espace : double authentification et réinitialisation ------------ */
+.field__hint { font-size: .82rem; color: var(--text-2, #5B6068); }
+.code-input { letter-spacing: .1em; text-transform: none !important; }
+.twofa__intro { display: flex; gap: .8rem; align-items: flex-start; padding: .9rem 1rem; border-radius: var(--radius-sm, 8px); background: var(--offwhite, #F7F6F2); }
+.twofa__intro .icon { color: var(--orange, #F28C28); margin-top: 2px; }
+.twofa__intro p { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.forgot-box { display: flex; gap: .8rem; align-items: flex-start; padding: .9rem 1rem; border: 2px solid var(--orange, #F28C28); border-radius: var(--radius-sm, 8px); background: var(--orange-soft, #FFF1E3); }
+.forgot-box > .icon { color: var(--orange, #F28C28); margin-top: 2px; }
+.forgot-box div { display: grid; gap: .35rem; justify-items: start; }
+.forgot-box span { font-size: .9rem; }
+.forgot-box .btn--ghost { color: var(--navy, #1E2A3F); }
+.espace__2fa-note { display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; }
+.validated { display: grid; justify-items: center; text-align: center; gap: .4rem; margin-bottom: 1rem; }
+.validated p { margin: 0; }
+.validated__icon { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: #178C46; color: #fff; margin-bottom: .4rem; }
+.choice { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; }
+.choice legend { font-weight: 600; font-size: .95rem; margin-bottom: .4rem; padding: 0; }
+.choice__item { flex: 1 1 120px; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .7rem .8rem; border: 2px solid var(--line, #E4E2DA); border-radius: var(--radius-sm, 8px); cursor: pointer; font-weight: 600; background: #fff; }
+.choice__item input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.choice__item.is-on { border-color: var(--navy, #1E2A3F); background: var(--offwhite, #F7F6F2); }
+.choice__item:focus-within { outline: 3px solid var(--orange, #F28C28); outline-offset: 2px; }
+.espace__panel-title { display: flex; align-items: center; gap: .5rem; margin: 0; padding: 1rem 1.1rem 0; font-size: 1.15rem; color: var(--navy, #1E2A3F); }
+.twofa-settings > p { padding: 0 1.1rem; }
+.twofa-settings .form { padding: 0 1.1rem 1.2rem; }

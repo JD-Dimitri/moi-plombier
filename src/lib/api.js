@@ -21,8 +21,5 @@ export function passwordChecks(password, confirm) {
   ]
 }
 
-/** Met en forme le code pendant la saisie : majuscules + tirets → XXXX-XXXX-XXXX-XXXX */
-export function formatCode(input) {
-  const raw = String(input).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16)
-  return raw.match(/.{1,4}/g)?.join('-') ?? ''
-}
+/** Codes XXXX-XXXX-XXXX-XXXX : mise en forme pendant la saisie (casse conservée). */
+export { formatCode, normalizeCode } from './codes.js'

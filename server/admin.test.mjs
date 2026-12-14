@@ -100,14 +100,16 @@ assert.equal(app.role, 'ARTISAN'); ok('un compte créé depuis le site est toujo
 assert.equal(auth.setActive(sa.id, sa.id, false).ok, false); ok('impossible de se désactiver soi-même')
 assert.equal(auth.deleteUser(sa.id, sa.id).ok, false); ok('impossible de se supprimer soi-même')
 // L'artisan désactivé ne peut plus se connecter
-await auth.forgot('artisan@moi-plombier.fr'); const code = mails.at(-1).text.match(/[A-Z0-9]{4}(-[A-Z0-9]{4}){3}/)[0]
+await auth.forgot('artisan@moi-plombier.fr'); const code = mails.at(-1).text.match(/[A-Za-z0-9]{4}(-[A-Za-z0-9]{4}){3}/)[0]
 assert.equal(auth.reset('artisan@moi-plombier.fr', code, 'Robinet2026x', 'Robinet2026x').ok, true)
 const art = auth.listUsers().find((u) => u.email === 'artisan@moi-plombier.fr')
-const L = auth.login('artisan@moi-plombier.fr', 'Robinet2026x'); assert.equal(L.ok, true); assert.equal(L.user.role, 'ARTISAN')
+const lastCode = () => mails.at(-1).text.match(/[A-Za-z0-9]{4}(-[A-Za-z0-9]{4}){3}/)[0]
+const fullLogin = async (email, pwd) => { const s1 = await auth.login(email, pwd, { ip: '203.0.113.1' }); return s1.ok ? auth.verify2fa(s1.challenge, lastCode()) : s1 }
+const L = await fullLogin('artisan@moi-plombier.fr', 'Robinet2026x'); assert.equal(L.ok, true); assert.equal(L.user.role, 'ARTISAN')
 assert.equal(auth.setActive(sa.id, art.id, false).ok, true)
 assert.equal(auth.userFromToken(L.token), null); ok('désactivation → sessions de l’artisan fermées')
-r = auth.login('artisan@moi-plombier.fr', 'Robinet2026x'); assert.equal(r.ok, false); assert.match(r.error, /désactivé/); ok('compte désactivé → connexion refusée')
-assert.equal(auth.setActive(sa.id, art.id, true).ok, true); assert.equal(auth.login('artisan@moi-plombier.fr', 'Robinet2026x').ok, true); ok('réactivation → connexion à nouveau possible')
+r = await auth.login('artisan@moi-plombier.fr', 'Robinet2026x', { ip: '203.0.113.1' }); assert.equal(r.ok, false); assert.match(r.error, /désactivé/); ok('compte désactivé → connexion refusée')
+assert.equal(auth.setActive(sa.id, art.id, true).ok, true); assert.equal((await fullLogin('artisan@moi-plombier.fr', 'Robinet2026x')).ok, true); ok('réactivation → connexion à nouveau possible')
 assert.equal(auth.deleteUser(sa.id, app.id).ok, true); assert.ok(!auth.listUsers().some((u) => u.id === app.id)); ok('suppression d’un compte ARTISAN')
 
 // ---------- Suppression d'une demande (RGPD) ----------
